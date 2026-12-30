@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
 import {
   Activity, AlertCircle, ArrowDownToLine, Building2, CalendarDays,
@@ -20,6 +20,8 @@ function money(value) {
 export default function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const avatarInputRef = useRef(null);
   const [page, setPage] = useState('Overview');
   const [mobileMenu, setMobileMenu] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -45,7 +47,7 @@ export default function App() {
   }, []);
 
   async function loadProfile(userId) {
-    const { data, error } = await supabase.from('profiles').select('full_name,email,role,active').eq('id', userId).maybeSingle();
+    const { data, error } = await supabase.from('profiles').select('full_name,email,role,active,avatar_url').eq('id', userId).maybeSingle();
     if (error) setNotice(error.message);
     setProfile(data);
     setLoading(false);
@@ -85,6 +87,25 @@ export default function App() {
     if (error) setNotice(error.message);
   }
 
+  async function uploadAvatar(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !session?.user?.id) return;
+    if (!file.type.startsWith('image/')) { setNotice('Please choose an image file.'); return; }
+    if (file.size > 5 * 1024 * 1024) { setNotice('Please choose an image smaller than 5 MB.'); return; }
+    setAvatarBusy(true);
+    setNotice('');
+    const extension = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const filePath = session.user.id + '/profile-' + Date.now() + '.' + extension;
+    const { error: uploadError } = await supabase.storage.from('representative-avatars').upload(filePath, file, { upsert: true, contentType: file.type });
+    if (uploadError) { setNotice(uploadError.message); setAvatarBusy(false); return; }
+    const { data } = supabase.storage.from('representative-avatars').getPublicUrl(filePath);
+    const { error: updateError } = await supabase.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', session.user.id);
+    if (updateError) setNotice(updateError.message);
+    else { setProfile(current => ({ ...current, avatar_url: data.publicUrl })); setNotice('Profile picture updated.'); }
+    setAvatarBusy(false);
+  }
+
   async function signOut() { await supabase.auth.signOut(); }
 
   if (!supabase) return <SetupScreen />;
@@ -103,7 +124,12 @@ export default function App() {
       </aside>
       {mobileMenu && <button className="scrim" onClick={() => setMobileMenu(false)} aria-label="Close menu"/>}
       <main className="main-area">
-        <header className="topbar"><button className="menu-toggle" onClick={() => setMobileMenu(true)}><Menu/></button><div className="breadcrumb">ZANE C MERCHANT <span>/</span> {page}</div><div className="topbar-right"><span className="role-pill">{isAdmin ? 'ADMIN' : 'REPRESENTATIVE'}</span><div className="avatar small">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</div></div></header>
+        <header className="topbar"><button className="menu-toggle" onClick={() => setMobileMenu(true)}><Menu/></button><div className="breadcrumb">ZANE C MERCHANT <span>/</span> {page}</div><div className="topbar-right"><span className="role-pill">{isAdmin ? 'ADMIN' : 'REPRESENTATIVE'}</span><button type="button" className="header-avatar-button" onClick={() => avatarInputRef.current?.click()} title="Upload or change profile picture" disabled={avatarBusy}>
+          {profile.avatar_url ? <img className="avatar small avatar-image" src={profile.avatar_url} alt="Profile"/> : <span className="avatar small">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</span>}
+          <span className="avatar-edit-mark">{avatarBusy ? '…' : '＋'}</span>
+        </button>
+        <input ref={avatarInputRef} className="hidden-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={uploadAvatar}/>
+      </div></header>
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
@@ -636,6 +662,7 @@ function RepresentativesManager({ setNotice }) {
   const [search, setSearch] = useState('');
   const [selectedRep, setSelectedRep] = useState('');
   const [selectedStore, setSelectedStore] = useState('');
+  const [expandedRepId, setExpandedRepId] = useState('');
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ full_name: '', phone: '', address: '', position: 'Sales Representative', active: true });
   const [busy, setBusy] = useState(false);
@@ -774,7 +801,18 @@ function RepresentativesManager({ setNotice }) {
         {filtered.map(rep => <tr key={rep.id}>
           <td><strong>{rep.full_name || 'Unnamed representative'}</strong><br/><small>{rep.email || '—'}</small></td>
           <td>{rep.phone || '—'}</td><td>{rep.position || 'Sales Representative'}</td>
-          <td>{repStoreCount(rep.id)}</td>
+          <td>
+            <button type="button" className="assigned-count-toggle" onClick={() => setExpandedRepId(current => current === rep.id ? '' : rep.id)}>
+              {repStoreCount(rep.id)} {repStoreCount(rep.id) === 1 ? 'store' : 'stores'} <ChevronDown size={14} className={expandedRepId === rep.id ? 'chevron-open' : ''}/>
+            </button>
+            {expandedRepId === rep.id && <div className="assigned-store-dropdown">
+              {activeAssignments.filter(item => item.representative_id === rep.id).map(item => {
+                const store = stores.find(entry => entry.id === item.store_id);
+                return <div className="assigned-store-option" key={item.id}><Store size={13}/><span>{store?.store_name || 'Store not found'}</span>{store?.city && <small>{store.city}</small>}</div>;
+              })}
+              {repStoreCount(rep.id) === 0 && <div className="assigned-store-empty">No active stores assigned.</div>}
+            </div>}
+          </td>
           <td><span className={rep.active === false ? 'status-inactive' : 'status-active'}>{rep.active === false ? 'Inactive' : 'Active'}</span></td>
           <td><div className="row-actions"><button onClick={() => { setSelectedRep(rep.id); startEdit(rep); }}>Edit</button><button onClick={async () => {
             setBusy(true);
