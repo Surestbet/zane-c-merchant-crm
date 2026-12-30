@@ -135,7 +135,7 @@ export default function ExcelImportManager({ userId, setNotice }) {
         const { error: paymentError } = await supabase.from('collections').insert(paymentRows);
         if (paymentError) throw new Error('Invoices were imported, but some collections could not be saved: ' + paymentError.message);
       }
-      const { error: historyError } = await supabase.from('import_rows').insert({
+      const { error: historyError } = await supabase.from('import_batches').insert({
         file_name:fileName, uploaded_by:userId, status:'completed', total_rows:rows.length, imported_rows:rows.length
       });
       if (historyError) throw new Error('Invoices were imported, but import history could not be saved: ' + historyError.message);
