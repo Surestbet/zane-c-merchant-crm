@@ -431,6 +431,7 @@ function CollectionsManager({ isAdmin, setNotice }) {
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [dateEdits, setDateEdits] = useState({});
 
   async function loadCollections() {
     setBusy(true);
@@ -525,6 +526,18 @@ function CollectionsManager({ isAdmin, setNotice }) {
     setNotice(editingId ? 'Store payment updated and reallocated to the oldest outstanding invoices.' : 'Payment recorded. It was automatically allocated to the store’s oldest outstanding invoices.');
   }
 
+  async function saveImportedPaymentDate(row) {
+    if (!isAdmin) return;
+    const paymentDate = dateEdits[row.id] || row.payment_date || '';
+    if (!paymentDate) { setNotice('Choose the actual payment date first.'); return; }
+    if (row.allocation_ids.length !== 1) { setNotice('This imported payment has multiple allocations and needs manual review.'); return; }
+    setBusy(true);
+    const { error } = await supabase.from('collections').update({ payment_date: paymentDate }).eq('id', row.allocation_ids[0]);
+    if (error) setNotice('Could not update payment date: ' + error.message);
+    else { setNotice('Payment date updated successfully.'); await loadCollections(); }
+    setBusy(false);
+  }
+
   async function deletePayment(row) {
     if (!isAdmin) return;
     if (!window.confirm('Delete this store payment? The allocated invoice balances will increase.')) return;
@@ -570,7 +583,7 @@ function CollectionsManager({ isAdmin, setNotice }) {
     <div className="panel">
       <div className="panel-heading"><div><h2>Payment records</h2><p>Each receipt is shown once, even when it is split across several invoices.</p></div><span className="table-count">{filtered.length} payments</span></div>
       <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search store, date or reference…"/></div>
-      {busy && rows.length === 0 ? <div className="empty-state">Loading payments…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Payment date</th><th>Store Name</th><th>Allocated invoices</th><th>Method / Reference</th><th className="right">Amount received</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(row => <tr key={row.id}><td>{row.payment_date || '—'}</td><td><strong>{row.store_name}</strong></td><td>{row.invoice_names.length} invoice(s)</td><td>{row.method || '—'}<br/><small>{row.reference || '—'}</small></td><td className="right amount">{money(row.amount)}</td>{isAdmin && <td><div className="row-actions">{row.receipt_group && <button onClick={() => editPayment(row)}>Edit</button>}<button className="danger-action" onClick={() => deletePayment(row)}>Delete</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Wallet size={23}/></div><strong>{search ? 'No matching payments' : 'No payments recorded yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Record payment to enter a customer collection.' : 'Payments for your assigned stores will appear here.'}</span></div>}
+      {busy && rows.length === 0 ? <div className="empty-state">Loading payments…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Payment date</th><th>Store Name</th><th>Allocated invoices</th><th>Method / Reference</th><th className="right">Amount received</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(row => <tr key={row.id}><td>{row.payment_date || '—'}</td><td><strong>{row.store_name}</strong></td><td>{row.invoice_names.length} invoice(s)</td><td>{row.method || '—'}<br/><small>{row.reference || '—'}</small></td><td className="right amount">{money(row.amount)}</td>{isAdmin && <td><div className="row-actions">{row.receipt_group ? <button onClick={() => editPayment(row)}>Edit</button> : <><input aria-label="Actual payment date" type="date" value={dateEdits[row.id] ?? row.payment_date ?? ''} onChange={e => setDateEdits(old => ({...old,[row.id]:e.target.value}))}/><button disabled={busy} onClick={() => saveImportedPaymentDate(row)}>Save date</button></>}<button className="danger-action" onClick={() => deletePayment(row)}>Delete</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Wallet size={23}/></div><strong>{search ? 'No matching payments' : 'No payments recorded yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Record payment to enter a customer collection.' : 'Payments for your assigned stores will appear here.'}</span></div>}
       {filtered.length > 0 && <div className="collection-total"><span>Total in this list</span><strong>{money(total)}</strong></div>}
     </div>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Automatic payment allocation.</strong> A store payment is applied to its oldest unpaid invoice first, then to the next oldest invoice if money remains. Payments cannot exceed the store’s total outstanding balance.</span></div>
