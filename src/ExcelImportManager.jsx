@@ -66,8 +66,10 @@ export default function ExcelImportManager({ userId, setNotice }) {
         const errors = [];
         if (!storeName) errors.push('Store name missing');
         if (isOpeningBalance) {
-          if (!dueDate) errors.push('Due date required for brought-forward balance');
-          if (!outstandingCell || outstanding < 0) errors.push('Outstanding balance is required for brought-forward debt');
+          // A collection with zero outstanding is a fully settled opening balance.
+          // It does not need a due date; keep its original amount and imported payment.
+          if (outstanding > 0 && !dueDate) errors.push('Due date required for outstanding brought-forward balance');
+          if (outstanding < 0) errors.push('Outstanding balance cannot be negative');
         } else {
           if (!suppliedDate) errors.push('Supply date missing or invalid');
           if (amount <= 0) errors.push('Achievement/invoice amount must be greater than zero');
