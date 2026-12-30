@@ -50,7 +50,12 @@ export default function ExcelImportManager({ userId, setNotice }) {
         const storeName = String(pick(r,['store name','store','customer name'])).trim();
         const suppliedDate = asDate(pick(r,['supplied date','supply date','date']));
         const target = moneyValue(pick(r,['target']));
-        const amount = moneyValue(pick(r,['achievement','sales','invoice amount','amount']));
+        const amountCell = pick(r,['achievement','sales','invoice amount','amount']);
+        const amount = moneyValue(amountCell);
+        const collectionCell = pick(r,['collection','collections','payment received','amount collected']);
+        const collection = moneyValue(collectionCell);
+        const outstandingCell = pick(r,['outstanding','outstanding balance','balance']);
+        const outstandingProvided = String(outstandingCell ?? '').trim() !== '';
         const credit = Math.max(0, Math.round(moneyValue(pick(r,['cd','credit days','credit period'])) || 21));
         const dueDate = asDate(pick(r,['due date']));
         const invoiceNumber = String(pick(r,['invoice number','invoice no','invoice'])).trim();
@@ -58,14 +63,17 @@ export default function ExcelImportManager({ userId, setNotice }) {
         if (!storeName) errors.push('Store name missing');
         if (!suppliedDate) errors.push('Supply date missing or invalid');
         if (amount <= 0) errors.push('Achievement/invoice amount must be greater than zero');
-        return { rowNumber:i+2, storeName, suppliedDate, target, amount, credit, dueDate, invoiceNumber, errors, source:r };
+        return { rowNumber:i+2, storeName, suppliedDate, target, amount, collection, outstandingProvided, credit, dueDate, invoiceNumber, errors, source:r };
       });
       const { data: stores, error } = await supabase.from('stores').select('id,store_name').order('store_name');
       if (error) throw error;
       const byName = new Map((stores || []).map(s => [keyOf(s.store_name),s]));
       const initialMatches = {};
       parsed.forEach(row => { const found=byName.get(keyOf(row.storeName)); if(found) initialMatches[keyOf(row.storeName)]=found.id; });
-      setMatches(initialMatches); setRows(parsed); setFileName(file.name);
+      const importable = parsed.filter(row => row.amount > 0);
+      if (!importable.length) throw new Error('No rows with a valid Achievement amount were found. Blank Achievement cells will not be imported.');
+      setMatches(Object.fromEntries(importable.map(row => [keyOf(row.storeName), initialMatches[keyOf(row.storeName)]]).filter(([,id]) => id)));
+      setRows(importable); setFileName(file.name);
     } catch (e) { setNotice('Could not read this Excel file: ' + e.message); setRows([]); }
     finally { setBusy(false); }
   }
@@ -105,13 +113,18 @@ export default function ExcelImportManager({ userId, setNotice }) {
         due_date: r.dueDate || null,
         notes: 'Imported from ' + fileName + ' (row ' + r.rowNumber + ', batch ' + batch + ')'
       }));
-      const { error: invoiceError } = await supabase.from('sales_invoices').insert(payload);
+      const { data: insertedInvoices, error: invoiceError } = await supabase.from('sales_invoices').insert(payload).select('id');
       if (invoiceError) throw invoiceError;
+      const paymentRows = rows.map((r,i) => ({ r, invoiceId: insertedInvoices?.[i]?.id })).filter(x => x.r.collection > 0 && x.invoiceId).map(x => ({ invoice_id:x.invoiceId, amount:x.r.collection, payment_date:x.r.suppliedDate, method:'Imported', reference:'Excel import ' + batch, notes:'Collection imported from ' + fileName + ' (row ' + x.r.rowNumber + ')' }));
+      if (paymentRows.length) {
+        const { error: paymentError } = await supabase.from('collections').insert(paymentRows);
+        if (paymentError) throw new Error('Invoices were imported, but some collections could not be saved: ' + paymentError.message);
+      }
       const { error: historyError } = await supabase.from('import_rows').insert({
         file_name:fileName, uploaded_by:userId, status:'completed', total_rows:rows.length, imported_rows:rows.length
       });
       if (historyError) throw new Error('Invoices were imported, but import history could not be saved: ' + historyError.message);
-      setResult({ imported:rows.length, stores:storeGroups.length, batch });
+      setResult({ imported:rows.length, stores:storeGroups.length, collections:paymentRows.length, batch });
       setRows([]); setMatches({});
     } catch (e) { setNotice('Import stopped: ' + e.message); }
     finally { setBusy(false); }
@@ -126,7 +139,7 @@ export default function ExcelImportManager({ userId, setNotice }) {
       <label className="primary-small excel-file-label"><Upload size={16}/> Choose Excel file<input type="file" accept=".xlsx,.xls,.csv" onChange={e => readFile(e.target.files?.[0])}/></label>
       {fileName && <span className="excel-file-name">{fileName}</span>}
     </div>
-    {result && <div className="info-note"><CheckCircle2 size={18}/><span>Imported {result.imported} invoice rows for {result.stores} stores successfully. Batch reference: {result.batch}.</span></div>}
+    {result && <div className="info-note"><CheckCircle2 size={18}/><span>Imported {result.imported} invoice rows for {result.stores} stores and {result.collections || 0} collection entries successfully. Batch reference: {result.batch}.</span></div>}
     {!!rows.length && <>
       <div className="excel-summary"><div><span>Spreadsheet rows</span><strong>{rows.length}</strong></div><div><span>Valid rows</span><strong>{validCount}</strong></div><div><span>Store names matched</span><strong>{matchedCount}/{storeGroups.length}</strong></div></div>
       <div className="panel excel-match-panel"><div className="panel-heading"><div><h2>Match store names</h2><p>Existing stores are matched automatically when names are identical. Choose Add new only when the store is genuinely new.</p></div></div>
@@ -134,10 +147,10 @@ export default function ExcelImportManager({ userId, setNotice }) {
         <p className="excel-hint">Only exact name matches are preselected. For other names, choose an existing store in the dropdown or add a new store.</p>
       </div>
       <div className="panel"><div className="panel-heading"><div><h2>Import preview</h2><p>Review the first 30 rows before saving.</p></div><button className="secondary-btn" onClick={()=>{setRows([]);setMatches({});}}>Clear preview</button></div>
-        <div className="table-scroll"><table><thead><tr><th>Row</th><th>Store</th><th>Supply date</th><th>Target</th><th>Achievement</th><th>CD</th><th>Validation</th></tr></thead><tbody>{rows.slice(0,30).map(r=><tr key={r.rowNumber}><td>{r.rowNumber}</td><td>{r.storeName || '—'}</td><td>{r.suppliedDate || '—'}</td><td>{r.target.toLocaleString('en-NG')}</td><td>{r.amount.toLocaleString('en-NG')}</td><td>{r.credit}</td><td>{r.errors.length ? <span className="excel-error">{r.errors.join(', ')}</span> : <span className="excel-valid">Valid</span>}</td></tr>)}</tbody></table></div>
-        <div className="form-footer"><span className="excel-hint">Collection and Outstanding columns are not imported here because payments must be allocated to specific invoices.</span><button className="primary-small" disabled={busy || validCount!==rows.length || matchedCount!==storeGroups.length} onClick={importRows}>{busy ? 'Importing…' : 'Confirm and import invoices'}</button></div>
+        <div className="table-scroll"><table><thead><tr><th>Row</th><th>Store</th><th>Supply date</th><th>Target</th><th>Achievement</th><th>Collection</th><th>Outstanding (calculated)</th><th>CD</th><th>Validation</th></tr></thead><tbody>{rows.slice(0,30).map(r=><tr key={r.rowNumber}><td>{r.rowNumber}</td><td>{r.storeName || '—'}</td><td>{r.suppliedDate || '—'}</td><td>{r.target.toLocaleString('en-NG')}</td><td>{r.amount.toLocaleString('en-NG')}</td><td>{r.collection > 0 ? r.collection.toLocaleString('en-NG') : '—'}</td><td>{Math.max(r.amount-r.collection,0).toLocaleString('en-NG')}</td><td>{r.credit}</td><td>{r.errors.length ? <span className="excel-error">{r.errors.join(', ')}</span> : <span className="excel-valid">Valid</span>}</td></tr>)}</tbody></table></div>
+        <div className="form-footer"><span className="excel-hint">Blank cells are skipped. Collection amounts are imported only when present and linked to their invoice. Outstanding is calculated from invoice amount minus imported payments.</span><button className="primary-small" disabled={busy || validCount!==rows.length || matchedCount!==storeGroups.length} onClick={importRows}>{busy ? 'Importing…' : 'Confirm and import invoices'}</button></div>
       </div>
     </>}
-    <div className="info-note"><AlertCircle size={18}/><span>Excel imports create one invoice per spreadsheet row. Collection and Outstanding are intentionally excluded to prevent double-counting payments. Imported invoices use the existing 21-day credit default when CD is blank.</span></div>
+    <div className="info-note"><AlertCircle size={18}/><span>Excel imports create one invoice per spreadsheet row. Rows without a positive Achievement amount are skipped. Blank Collection cells create no payment. Nonblank Collection amounts are linked to that row's invoice; Outstanding is calculated by the CRM and is never imported as a separate figure. Blank CD defaults to 21 days.</span></div>
   </div>;
 }
