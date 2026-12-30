@@ -68,7 +68,7 @@ export default function ExcelImportManager({ userId, setNotice }) {
         if (isOpeningBalance) {
           // A collection with zero outstanding is a fully settled opening balance.
           // It does not need a due date; keep its original amount and imported payment.
-          if (outstanding > 0 && !dueDate) errors.push('Due date required for outstanding brought-forward balance');
+          if (outstanding > 0 && !dueDate && collection <= 0) errors.push('Due date required for unpaid brought-forward balance');
           if (outstanding < 0) errors.push('Outstanding balance cannot be negative');
         } else {
           if (!suppliedDate) errors.push('Supply date missing or invalid');
@@ -81,7 +81,8 @@ export default function ExcelImportManager({ userId, setNotice }) {
       const byName = new Map((stores || []).map(s => [keyOf(s.store_name),s]));
       const initialMatches = {};
       parsed.forEach(row => { const found=byName.get(keyOf(row.storeName)); if(found) initialMatches[keyOf(row.storeName)]=found.id; });
-      const importable = parsed.filter(row => row.amount > 0 || row.outstanding > 0 || row.collection > 0);
+      // Ignore unnamed summary/footer rows (for example, the report grand total).
+      const importable = parsed.filter(row => row.storeName && (row.amount > 0 || row.outstanding > 0 || row.collection > 0));
       if (!importable.length) throw new Error('No rows with Achievement, Collection or Outstanding figures were found.');
       setMatches(Object.fromEntries(importable.map(row => [keyOf(row.storeName), initialMatches[keyOf(row.storeName)]]).filter(([,id]) => id)));
       setRows(importable); setFileName(file.name);
