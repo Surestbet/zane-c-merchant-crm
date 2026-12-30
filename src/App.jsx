@@ -107,7 +107,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/ >}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
