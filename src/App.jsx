@@ -9,7 +9,7 @@ import {
 
 const navItems = [
   ['Overview', LayoutDashboard], ['Stores', Store], ['Sales & Invoices', ClipboardList],
-  ['Collections', Wallet], ['Representatives', Users], ['Activities', Activity],
+  ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Representatives', Users], ['Activities', Activity],
   ['Team Chat', MessageCircle], ['Settings', Settings]
 ];
 
@@ -107,7 +107,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -544,6 +544,86 @@ function CollectionsManager({ isAdmin, setNotice }) {
       {filtered.length > 0 && <div className="collection-total"><span>Total in this list</span><strong>{money(total)}</strong></div>}
     </div>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Automatic payment allocation.</strong> A store payment is applied to its oldest unpaid invoice first, then to the next oldest invoice if money remains. Payments cannot exceed the store’s total outstanding balance.</span></div>
+  </div>;
+}
+
+
+function StoreFinancialSummary({ setNotice }) {
+  const [rows, setRows] = useState([]);
+  const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function loadSummary() {
+    setBusy(true);
+    setNotice('');
+    const [storeResult, reportResult] = await Promise.all([
+      supabase.from('stores').select('id,store_name,city,lga,state,active').order('store_name'),
+      supabase.from('invoice_financial_report')
+        .select('store_id,target,invoice_amount,total_collected,outstanding,overdue_amount')
+    ]);
+    if (storeResult.error || reportResult.error) {
+      setNotice([storeResult.error, reportResult.error].filter(Boolean).map(e => e.message).join(' · '));
+      setRows([]);
+      setBusy(false);
+      return;
+    }
+    const totals = new Map();
+    for (const invoice of (reportResult.data || [])) {
+      const current = totals.get(invoice.store_id) || {
+        invoice_count: 0, target: 0, sales: 0, collected: 0, outstanding: 0, overdue: 0
+      };
+      current.invoice_count += 1;
+      current.target += Number(invoice.target || 0);
+      current.sales += Number(invoice.invoice_amount || 0);
+      current.collected += Number(invoice.total_collected || 0);
+      current.outstanding += Number(invoice.outstanding || 0);
+      current.overdue += Number(invoice.overdue_amount || 0);
+      totals.set(invoice.store_id, current);
+    }
+    setRows((storeResult.data || []).map(store => {
+      const financial = totals.get(store.id) || {
+        invoice_count: 0, target: 0, sales: 0, collected: 0, outstanding: 0, overdue: 0
+      };
+      return {
+        ...store, ...financial,
+        achievement_percentage: financial.target > 0 ? (financial.sales / financial.target) * 100 : 0
+      };
+    }));
+    setBusy(false);
+  }
+
+  useEffect(() => { loadSummary(); }, []);
+
+  const filtered = rows.filter(store =>
+    [store.store_name, store.city, store.lga, store.state]
+      .some(value => String(value || '').toLowerCase().includes(search.toLowerCase()))
+  );
+  const totals = filtered.reduce((sum, store) => ({
+    stores: sum.stores + 1,
+    invoices: sum.invoices + store.invoice_count,
+    sales: sum.sales + store.sales,
+    collected: sum.collected + store.collected,
+    outstanding: sum.outstanding + store.outstanding,
+    overdue: sum.overdue + store.overdue
+  }), { stores: 0, invoices: 0, sales: 0, collected: 0, outstanding: 0, overdue: 0 });
+
+  return <div className="stores-workspace">
+    <div className="section-title">
+      <div><h2>Store financial summary</h2><p>Sales, payments and unpaid balances for each registered store.</p></div>
+      <button className="secondary-btn" onClick={loadSummary} disabled={busy}><Activity size={16}/> {busy ? 'Refreshing…' : 'Refresh'}</button>
+    </div>
+    <div className="stats-grid">
+      <div className="stat-card"><div className="stat-top"><span>Total sales</span><div className="stat-icon"><CreditCard size={18}/></div></div><strong>{money(totals.sales)}</strong><small>Supplies to listed stores</small></div>
+      <div className="stat-card"><div className="stat-top"><span>Collections</span><div className="stat-icon"><Wallet size={18}/></div></div><strong>{money(totals.collected)}</strong><small>Payments allocated to invoices</small></div>
+      <div className="stat-card"><div className="stat-top"><span>Outstanding</span><div className="stat-icon"><ArrowDownToLine size={18}/></div></div><strong>{money(totals.outstanding)}</strong><small>Unpaid invoice balances</small></div>
+      <div className="stat-card"><div className="stat-top"><span>Overdue</span><div className="stat-icon"><AlertCircle size={18}/></div></div><strong>{money(totals.overdue)}</strong><small>Unpaid amounts past due date</small></div>
+    </div>
+    <div className="panel">
+      <div className="panel-heading"><div><h2>Store account balances</h2><p>{totals.stores} stores · {totals.invoices} invoices in this view</p></div><span className="table-count">{filtered.length} stores</span></div>
+      <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search store or location…"/></div>
+      {busy && rows.length === 0 ? <div className="empty-state">Loading store financial records…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Store</th><th>Location</th><th className="right">Invoices</th><th className="right">Total sales</th><th className="right">Payments</th><th className="right">Outstanding</th><th className="right">Overdue</th><th className="right">Achievement</th></tr></thead><tbody>{filtered.map(store => <tr key={store.id}><td><strong>{store.store_name}</strong>{store.active === false && <><br/><small>Inactive</small></>}</td><td>{[store.city,store.lga,store.state].filter(Boolean).join(', ') || '—'}</td><td className="right">{store.invoice_count}</td><td className="right">{money(store.sales)}</td><td className="right">{money(store.collected)}</td><td className="right amount">{money(store.outstanding)}</td><td className="right">{money(store.overdue)}</td><td className="right">{store.target > 0 ? store.achievement_percentage.toFixed(1) + '%' : '—'}</td></tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Store size={23}/></div><strong>{search ? 'No matching stores' : 'No store records found'}</strong><span>{search ? 'Try another store or location.' : 'Add stores and record invoices to see their financial summaries.'}</span></div>}
+    </div>
+    <div className="info-note"><CheckCircle2 size={18}/><span><strong>Balances come from invoice-linked payments.</strong> The original invoice amount stays unchanged. Collections reduce the outstanding balance, and overdue amounts only include unpaid invoices past their due date.</span></div>
   </div>;
 }
 
