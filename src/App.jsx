@@ -259,16 +259,31 @@ function InvoicesManager({ isAdmin, setNotice }) {
 
   async function loadInvoices() {
     setBusy(true);
-    const [invoiceResult, storeResult] = await Promise.all([
+    const [invoiceResult, storeResult, reportResult] = await Promise.all([
       supabase.from('sales_invoices')
         .select('id,store_id,invoice_number,supplied_date,target,achievement,credit_days,due_date,notes,stores(store_name)')
         .order('supplied_date', { ascending: false }),
-      supabase.from('stores').select('id,store_name').order('store_name')
+      supabase.from('stores').select('id,store_name').order('store_name'),
+      supabase.from('invoice_financial_report')
+        .select('invoice_id,total_collected,outstanding')
     ]);
-    if (invoiceResult.error || storeResult.error) {
-      setNotice([invoiceResult.error, storeResult.error].filter(Boolean).map(e => e.message).join(' · '));
+    if (invoiceResult.error || storeResult.error || reportResult.error) {
+      setNotice([invoiceResult.error, storeResult.error, reportResult.error].filter(Boolean).map(e => e.message).join(' · '));
     } else {
-      setRows(invoiceResult.data || []);
+      const financialByInvoice = new Map(
+        (reportResult.data || []).map(item => [item.invoice_id, item])
+      );
+      setRows((invoiceResult.data || []).map(invoice => {
+        const financial = financialByInvoice.get(invoice.id);
+        const totalPaid = Number(financial?.total_collected || 0);
+        const outstanding = Number(financial?.outstanding ?? invoice.achievement ?? 0);
+        return {
+          ...invoice,
+          total_paid: totalPaid,
+          outstanding_balance: outstanding,
+          payment_status: outstanding <= 0 ? 'Paid' : totalPaid > 0 ? 'Part-paid' : 'Unpaid'
+        };
+      }));
       setStores(storeResult.data || []);
     }
     setBusy(false);
@@ -370,7 +385,7 @@ function InvoicesManager({ isAdmin, setNotice }) {
     <div className="panel">
       <div className="panel-heading"><div><h2>Recorded supplies</h2><p>Invoices remain separate, even when a store has multiple supplies.</p></div><span className="table-count">{filtered.length} invoices</span></div>
       <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search invoice, store or supply date…"/></div>
-      {busy && rows.length === 0 ? <div className="empty-state">Loading invoices…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Invoice</th><th>Store</th><th>Supply date</th><th>Due date</th><th className="right">Target</th><th className="right">Achievement</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(row => <tr key={row.id}><td className="invoice-no">{row.invoice_number || '—'}</td><td>{row.stores?.store_name || 'Store'}</td><td>{row.supplied_date || '—'}</td><td>{row.due_date || '—'}</td><td className="right">{money(row.target)}</td><td className="right amount">{money(row.achievement)}</td>{isAdmin && <td><div className="row-actions"><button onClick={() => editInvoice(row)}>Edit</button><button className="danger-action" onClick={() => deleteInvoice(row)}>Delete</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={23}/></div><strong>{search ? 'No matching invoices' : 'No sales invoices recorded yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Add invoice to record your first supply.' : 'Invoices for your assigned stores will appear here.'}</span></div>}
+      {busy && rows.length === 0 ? <div className="empty-state">Loading invoices…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Invoice</th><th>Store</th><th>Supply date</th><th>Due date</th><th className="right">Target</th><th className="right">Achievement</th><th className="right">Total Paid</th><th className="right">Outstanding Balance</th><th>Payment Status</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(row => <tr key={row.id}><td className="invoice-no">{row.invoice_number || '—'}</td><td>{row.stores?.store_name || 'Store'}</td><td>{row.supplied_date || '—'}</td><td>{row.due_date || '—'}</td><td className="right">{money(row.target)}</td><td className="right amount">{money(row.achievement)}</td><td className="right">{money(row.total_paid)}</td><td className="right amount">{money(row.outstanding_balance)}</td><td><span className={row.payment_status === 'Paid' ? 'status-active' : row.payment_status === 'Part-paid' ? 'status-inactive' : 'status-inactive'}>{row.payment_status}</span></td>{isAdmin && <td><div className="row-actions"><button onClick={() => editInvoice(row)}>Edit</button><button className="danger-action" onClick={() => deleteInvoice(row)}>Delete</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={23}/></div><strong>{search ? 'No matching invoices' : 'No sales invoices recorded yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Add invoice to record your first supply.' : 'Invoices for your assigned stores will appear here.'}</span></div>}
     </div>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Credit terms are supported.</strong> New invoices default to 21 credit days. If you leave the due date blank, the database calculates it from the supply date. You can enter a different due date for historical invoices.</span></div>
   </div>;
