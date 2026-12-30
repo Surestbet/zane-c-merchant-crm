@@ -4,7 +4,7 @@ import {
   Activity, AlertCircle, ArrowDownToLine, Building2, CalendarDays,
   CheckCircle2, ChevronDown, ClipboardList, CreditCard, LayoutDashboard,
   LogOut, Menu, MessageCircle, Plus, Search, Settings, Store, Users,
-  Wallet, X
+  Wallet, X, Target, TrendingUp
 } from 'lucide-react';
 
 const navItems = [
@@ -745,42 +745,83 @@ function RepresentativePerformance({ setNotice }) {
     overdue: sum.overdue + rep.overdue
   }), { representatives: 0, stores: 0, sales: 0, collections: 0, outstanding: 0, overdue: 0 });
 
-  return <div className="stores-workspace">
-    <div className="section-title">
-      <div><h2>Representative performance</h2><p>Sales and collection performance across each representative's currently assigned stores.</p></div>
-      <button className="secondary-btn" onClick={loadPerformance} disabled={busy}><Activity size={16}/> {busy ? 'Refreshing…' : 'Refresh'}</button>
+  return <div className="rep-dashboard">
+    <div className="rep-dashboard-head">
+      <div>
+        <div className="rep-eyebrow">MANAGEMENT OVERVIEW</div>
+        <h2>Representative performance</h2>
+        <p>Monitor sales delivery, collections and credit exposure across your field team.</p>
+      </div>
+      <button className="rep-refresh" onClick={loadPerformance} disabled={busy}><Activity size={16}/>{busy ? 'Updating…' : 'Refresh data'}</button>
     </div>
-    <div className="stats-grid">
-      <div className="stat-card"><div className="stat-top"><span>Representatives</span><div className="stat-icon"><Users size={18}/></div></div><strong>{totals.representatives}</strong><small>Team members in this view</small></div>
-      <div className="stat-card"><div className="stat-top"><span>Assigned stores</span><div className="stat-icon"><Store size={18}/></div></div><strong>{totals.stores}</strong><small>Active store assignments</small></div>
-      <div className="stat-card"><div className="stat-top"><span>Total sales</span><div className="stat-icon"><CreditCard size={18}/></div></div><strong>{money(totals.sales)}</strong><small>Invoice value from assigned stores</small></div>
-      <div className="stat-card"><div className="stat-top"><span>Collections</span><div className="stat-icon"><Wallet size={18}/></div></div><strong>{money(totals.collections)}</strong><small>Payments allocated to invoices</small></div>
-      <div className="stat-card"><div className="stat-top"><span>Outstanding</span><div className="stat-icon"><ArrowDownToLine size={18}/></div></div><strong>{money(totals.outstanding)}</strong><small>Unpaid invoice balances</small></div>
-      <div className="stat-card"><div className="stat-top"><span>Overdue</span><div className="stat-icon"><AlertCircle size={18}/></div></div><strong>{money(totals.overdue)}</strong><small>Unpaid amounts past due date</small></div>
+
+    <div className="rep-kpi-grid">
+      <article className="rep-kpi rep-kpi-sales">
+        <div className="rep-kpi-top"><span>Sales achieved</span><span className="rep-kpi-icon"><TrendingUp size={19}/></span></div>
+        <strong>{money(totals.sales)}</strong>
+        <small>Across {totals.stores} active assigned stores</small>
+      </article>
+      <article className="rep-kpi">
+        <div className="rep-kpi-top"><span>Collections received</span><span className="rep-kpi-icon"><Wallet size={19}/></span></div>
+        <strong>{money(totals.collections)}</strong>
+        <small>Verified invoice payments · {filtered.reduce((n,r)=>n+r.invoice_count,0)} invoices</small>
+      </article>
+      <article className="rep-kpi">
+        <div className="rep-kpi-top"><span>Outstanding balance</span><span className="rep-kpi-icon"><CreditCard size={19}/></span></div>
+        <strong>{money(totals.outstanding)}</strong>
+        <small>Unpaid customer balances</small>
+      </article>
+      <article className="rep-kpi rep-kpi-alert">
+        <div className="rep-kpi-top"><span>Overdue balance</span><span className="rep-kpi-icon"><AlertCircle size={19}/></span></div>
+        <strong>{money(totals.overdue)}</strong>
+        <small>Past-due unpaid balances</small>
+      </article>
     </div>
-    <div className="panel">
-      <div className="panel-heading"><div><h2>Team performance by representative</h2><p>Each representative's figures are calculated from their active store assignments.</p></div><span className="table-count">{filtered.length} representatives</span></div>
-      <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search representative or assigned store…"/></div>
-      {busy && reps.length === 0 ? <div className="empty-state">Loading performance records…</div> : filtered.length ? <div className="performance-list">
-        {filtered.map(rep => <section className="performance-rep" key={rep.id}>
-          <div className="performance-rep-heading">
-            <div><strong>{rep.full_name || 'Unnamed representative'}</strong><small>{rep.email || rep.phone || 'Sales representative'} · {rep.active === false ? 'Inactive account' : 'Active account'}</small></div>
-            <span className="table-count">{rep.assigned.length} assigned {rep.assigned.length === 1 ? 'store' : 'stores'}</span>
+
+    <div className="rep-overview-strip">
+      <div><span className="rep-strip-icon"><Users size={17}/></span><span><small>Active representatives</small><strong>{totals.representatives}</strong></span></div>
+      <div><span className="rep-strip-icon"><Store size={17}/></span><span><small>Assigned stores</small><strong>{totals.stores}</strong></span></div>
+      <div><span className="rep-strip-icon"><Target size={17}/></span><span><small>Sales target</small><strong>{money(filtered.reduce((n,r)=>n+r.target,0))}</strong></span></div>
+      <div><span className="rep-strip-icon"><TrendingUp size={17}/></span><span><small>Overall achievement</small><strong>{filtered.reduce((n,r)=>n+r.target,0)>0 ? (totals.sales/filtered.reduce((n,r)=>n+r.target,0)*100).toFixed(1)+'%' : '—'}</strong></span></div>
+    </div>
+
+    <div className="rep-team-panel">
+      <div className="rep-team-heading">
+        <div><h3>Team performance</h3><p>Representative results and store-level breakdown</p></div>
+        <span className="rep-count">{filtered.length} team members</span>
+      </div>
+      <div className="rep-search"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by representative, store or location…"/></div>
+      {busy && reps.length === 0 ? <div className="empty-state">Loading performance records…</div> : filtered.length ? <div className="rep-team-list">
+        {filtered.map((rep,index) => <section className="rep-person-card" key={rep.id}>
+          <div className="rep-person-head">
+            <div className="rep-person-identity">
+              <div className="rep-person-avatar">{(rep.full_name || 'R').trim().slice(0,1).toUpperCase()}</div>
+              <div><h4>{rep.full_name || 'Unnamed representative'}</h4><p>{rep.email || rep.phone || 'Sales representative'} <span className={rep.active === false ? 'rep-status inactive' : 'rep-status'}>{rep.active === false ? 'Inactive' : 'Active'}</span></p></div>
+            </div>
+            <div className="rep-assigned-count"><strong>{rep.assigned.length}</strong><span>Assigned stores</span></div>
           </div>
-          <div className="performance-metrics">
-            <div><small>Sales / target achievement</small><strong>{money(rep.sales)}</strong><span>{rep.target > 0 ? rep.achievement_percentage.toFixed(1) + '% of ' + money(rep.target) : 'No sales target recorded'}</span></div>
-            <div><small>Collections</small><strong>{money(rep.collections)}</strong><span>{rep.invoice_count} invoices</span></div>
-            <div><small>Outstanding</small><strong>{money(rep.outstanding)}</strong><span>Unpaid balances</span></div>
-            <div><small>Overdue</small><strong>{money(rep.overdue)}</strong><span>Past-due unpaid balances</span></div>
+          <div className="rep-person-kpis">
+            <div><small>Sales achieved</small><strong>{money(rep.sales)}</strong></div>
+            <div><small>Collections</small><strong>{money(rep.collections)}</strong></div>
+            <div><small>Outstanding</small><strong>{money(rep.outstanding)}</strong></div>
+            <div><small>Overdue</small><strong className={rep.overdue > 0 ? 'rep-danger-text' : ''}>{money(rep.overdue)}</strong></div>
           </div>
-          <div className="table-scroll"><table><thead><tr><th>Assigned store</th><th>Location</th><th className="right">Invoices</th><th className="right">Sales</th><th className="right">Collections</th><th className="right">Outstanding</th><th className="right">Overdue</th><th className="right">Achievement</th></tr></thead><tbody>
-            {rep.assigned.map(item => <tr key={item.store_id}><td><strong>{item.store.store_name}</strong></td><td>{[item.store.city,item.store.lga,item.store.state].filter(Boolean).join(', ') || '—'}</td><td className="right">{item.invoice_count}</td><td className="right">{money(item.sales)}</td><td className="right">{money(item.collections)}</td><td className="right amount">{money(item.outstanding)}</td><td className="right">{money(item.overdue)}</td><td className="right">{item.target > 0 ? (item.sales / item.target * 100).toFixed(1) + '%' : '—'}</td></tr>)}
-            {rep.assigned.length === 0 && <tr><td colSpan="8">No active stores assigned.</td></tr>}
-          </tbody></table></div>
+          <div className="rep-achievement">
+            <div><span>Target achievement</span><strong>{rep.target > 0 ? rep.achievement_percentage.toFixed(1)+'%' : 'No target set'}</strong></div>
+            <div className="rep-progress-track"><span style={{width: Math.min(rep.achievement_percentage,100)+'%'}}/></div>
+            <small>{money(rep.sales)} achieved of {money(rep.target)} target</small>
+          </div>
+          <details className="rep-store-details">
+            <summary>View assigned stores and financial breakdown <span>{rep.assigned.length} stores</span></summary>
+            <div className="table-scroll"><table><thead><tr><th>Store</th><th>Location</th><th className="right">Invoices</th><th className="right">Sales</th><th className="right">Collections</th><th className="right">Outstanding</th><th className="right">Overdue</th><th className="right">Achievement</th></tr></thead><tbody>
+              {rep.assigned.map(item => <tr key={item.store_id}><td><strong>{item.store.store_name}</strong></td><td>{[item.store.city,item.store.lga,item.store.state].filter(Boolean).join(', ') || '—'}</td><td className="right">{item.invoice_count}</td><td className="right">{money(item.sales)}</td><td className="right">{money(item.collections)}</td><td className="right">{money(item.outstanding)}</td><td className="right">{money(item.overdue)}</td><td className="right">{item.target > 0 ? (item.sales/item.target*100).toFixed(1)+'%' : '—'}</td></tr>)}
+              {rep.assigned.length === 0 && <tr><td colSpan="8">No active stores assigned.</td></tr>}
+            </tbody></table></div>
+          </details>
         </section>)}
       </div> : <div className="empty-state"><Users size={24}/><strong>{search ? 'No matching representatives or stores' : 'No representatives found'}</strong><span>{search ? 'Try another search.' : 'Create representative accounts and assign stores to see performance here.'}</span></div>}
     </div>
-    <div className="info-note"><CheckCircle2 size={18}/><span><strong>How figures are calculated.</strong> Sales and targets come from invoices; collections are verified payment allocations; outstanding is invoice value less collections; overdue includes only unpaid balances past their due dates. A store's figures follow its current active representative assignment.</span></div>
+    <div className="rep-dashboard-note"><CheckCircle2 size={17}/><span>Figures are calculated from recorded invoices and verified payment allocations. Outstanding is invoice value less collections; overdue includes only unpaid balances past their due dates. Store results follow the current active representative assignment.</span></div>
   </div>;
 }
 
