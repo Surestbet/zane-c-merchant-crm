@@ -5,7 +5,7 @@ import {
   Activity, AlertCircle, ArrowDownToLine, Building2, CalendarDays,
   CheckCircle2, ChevronDown, ClipboardList, CreditCard, LayoutDashboard,
   LogOut, Menu, MessageCircle, Plus, Search, Settings, Store, Users,
-  Wallet, X, Target, TrendingUp, PhoneCall
+  Wallet, X, Target, TrendingUp, PhoneCall, FileText
 } from 'lucide-react';
 
 const navItems = [
