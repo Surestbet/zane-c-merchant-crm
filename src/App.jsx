@@ -107,7 +107,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -624,6 +624,196 @@ function StoreFinancialSummary({ setNotice }) {
       {busy && rows.length === 0 ? <div className="empty-state">Loading store financial records…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Store</th><th>Location</th><th className="right">Invoices</th><th className="right">Total sales</th><th className="right">Payments</th><th className="right">Outstanding</th><th className="right">Overdue</th><th className="right">Achievement</th></tr></thead><tbody>{filtered.map(store => <tr key={store.id}><td><strong>{store.store_name}</strong>{store.active === false && <><br/><small>Inactive</small></>}</td><td>{[store.city,store.lga,store.state].filter(Boolean).join(', ') || '—'}</td><td className="right">{store.invoice_count}</td><td className="right">{money(store.sales)}</td><td className="right">{money(store.collected)}</td><td className="right amount">{money(store.outstanding)}</td><td className="right">{money(store.overdue)}</td><td className="right">{store.target > 0 ? store.achievement_percentage.toFixed(1) + '%' : '—'}</td></tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Store size={23}/></div><strong>{search ? 'No matching stores' : 'No store records found'}</strong><span>{search ? 'Try another store or location.' : 'Add stores and record invoices to see their financial summaries.'}</span></div>}
     </div>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Balances come from invoice-linked payments.</strong> The original invoice amount stays unchanged. Collections reduce the outstanding balance, and overdue amounts only include unpaid invoices past their due date.</span></div>
+  </div>;
+}
+
+
+function RepresentativesManager({ setNotice }) {
+  const [reps, setReps] = useState([]);
+  const [stores, setStores] = useState([]);
+  const [assignments, setAssignments] = useState([]);
+  const [search, setSearch] = useState('');
+  const [selectedRep, setSelectedRep] = useState('');
+  const [selectedStore, setSelectedStore] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ full_name: '', phone: '', address: '', position: 'Sales Representative', active: true });
+  const [busy, setBusy] = useState(false);
+
+  async function loadData() {
+    setBusy(true);
+    const [repResult, storeResult, assignmentResult] = await Promise.all([
+      supabase.from('profiles').select('id,full_name,email,phone,address,position,active,role').eq('role', 'representative').order('full_name'),
+      supabase.from('stores').select('id,store_name,city,lga,state,active').order('store_name'),
+      supabase.from('store_assignments').select('id,store_id,representative_id,assigned_at,assigned_by,active')
+    ]);
+    const errors = [repResult.error, storeResult.error, assignmentResult.error].filter(Boolean);
+    if (errors.length) {
+      setNotice(errors.map(error => error.message).join(' · '));
+    } else {
+      setReps(repResult.data || []);
+      setStores(storeResult.data || []);
+      setAssignments(assignmentResult.data || []);
+    }
+    setBusy(false);
+  }
+
+  useEffect(() => { loadData(); }, []);
+
+  function startEdit(rep) {
+    setEditing(rep.id);
+    setForm({
+      full_name: rep.full_name || '',
+      phone: rep.phone || '',
+      address: rep.address || '',
+      position: rep.position || 'Sales Representative',
+      active: rep.active !== false
+    });
+    setNotice('');
+  }
+
+  async function saveProfile(e) {
+    e.preventDefault();
+    if (!editing) return;
+    setBusy(true);
+    const { error } = await supabase.from('profiles').update({
+      full_name: form.full_name.trim(),
+      phone: form.phone.trim() || null,
+      address: form.address.trim() || null,
+      position: form.position.trim() || 'Sales Representative',
+      active: form.active
+    }).eq('id', editing);
+    if (error) setNotice(error.message);
+    else {
+      setEditing(null);
+      setNotice('Representative profile updated.');
+      await loadData();
+    }
+    setBusy(false);
+  }
+
+  async function addAssignment(e) {
+    e.preventDefault();
+    if (!selectedRep || !selectedStore) {
+      setNotice('Select a representative and a store.');
+      return;
+    }
+    const existing = assignments.find(item =>
+      item.representative_id === selectedRep &&
+      item.store_id === selectedStore &&
+      item.active !== false
+    );
+    if (existing) {
+      setNotice('This store is already assigned to that representative.');
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.from('store_assignments').insert({
+      representative_id: selectedRep,
+      store_id: selectedStore,
+      active: true
+    });
+    if (error) setNotice(error.message);
+    else {
+      setSelectedStore('');
+      setNotice('Store assigned successfully.');
+      await loadData();
+    }
+    setBusy(false);
+  }
+
+  async function toggleAssignment(item) {
+    setBusy(true);
+    const { error } = await supabase.from('store_assignments')
+      .update({ active: item.active === false })
+      .eq('id', item.id);
+    if (error) setNotice(error.message);
+    else {
+      setNotice(item.active === false ? 'Store assignment reactivated.' : 'Store assignment removed.');
+      await loadData();
+    }
+    setBusy(false);
+  }
+
+  const activeAssignments = assignments.filter(item => item.active !== false);
+  const filtered = reps.filter(rep =>
+    [rep.full_name, rep.email, rep.phone, rep.position]
+      .some(value => String(value || '').toLowerCase().includes(search.toLowerCase()))
+  );
+  const repStoreCount = repId => activeAssignments.filter(item => item.representative_id === repId).length;
+  const assignedStoreIds = new Set(activeAssignments.filter(item => item.representative_id === selectedRep).map(item => item.store_id));
+  const repAssignments = assignments
+    .filter(item => item.representative_id === selectedRep)
+    .map(item => ({ ...item, store: stores.find(store => store.id === item.store_id) }))
+    .sort((a, b) => String(a.store?.store_name || '').localeCompare(String(b.store?.store_name || '')));
+
+  return <div className="stores-workspace">
+    <div className="section-title">
+      <div><h2>Sales representative directory</h2><p>Manage team profiles and control which stores each representative can access.</p></div>
+      <button className="secondary-btn" onClick={loadData} disabled={busy}><Activity size={16}/> {busy ? 'Refreshing…' : 'Refresh'}</button>
+    </div>
+
+    <div className="info-note"><CheckCircle2 size={18}/><span><strong>Adding a team login:</strong> First create the representative's login under Supabase Authentication → Users. The database trigger creates their representative profile automatically. Then refresh this page to edit their details and assign stores.</span></div>
+
+    {editing && <form className="panel store-form" onSubmit={saveProfile}>
+      <div className="panel-heading"><div><h2>Edit representative</h2><p>Update the representative's contact and work details.</p></div><button type="button" className="icon-btn" onClick={() => setEditing(null)}><X size={18}/></button></div>
+      <div className="store-form-grid">
+        <label>Full name *<input required value={form.full_name} onChange={e => setForm({...form,full_name:e.target.value})}/></label>
+        <label>Phone number<input value={form.phone} onChange={e => setForm({...form,phone:e.target.value})} placeholder="080…"/></label>
+        <label>Position<input value={form.position} onChange={e => setForm({...form,position:e.target.value})} placeholder="Sales Representative"/></label>
+        <label>Account status<select value={form.active ? 'active' : 'inactive'} onChange={e => setForm({...form,active:e.target.value === 'active'})}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+        <label className="wide-field">Address<input value={form.address} onChange={e => setForm({...form,address:e.target.value})} placeholder="Residential address"/></label>
+      </div>
+      <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setEditing(null)}>Cancel</button><button className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div>
+    </form>}
+
+    <div className="panel">
+      <div className="panel-heading"><div><h2>Representatives</h2><p>{reps.length} team members registered</p></div><span className="table-count">{reps.filter(rep => rep.active !== false).length} active</span></div>
+      <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email or phone…"/></div>
+      {busy && reps.length === 0 ? <div className="empty-state">Loading representatives…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Representative</th><th>Phone</th><th>Position</th><th>Assigned stores</th><th>Status</th><th>Action</th></tr></thead><tbody>
+        {filtered.map(rep => <tr key={rep.id}>
+          <td><strong>{rep.full_name || 'Unnamed representative'}</strong><br/><small>{rep.email || '—'}</small></td>
+          <td>{rep.phone || '—'}</td><td>{rep.position || 'Sales Representative'}</td>
+          <td>{repStoreCount(rep.id)}</td>
+          <td><span className={rep.active === false ? 'status-inactive' : 'status-active'}>{rep.active === false ? 'Inactive' : 'Active'}</span></td>
+          <td><div className="row-actions"><button onClick={() => { setSelectedRep(rep.id); startEdit(rep); }}>Edit</button><button onClick={async () => {
+            setBusy(true);
+            const { error } = await supabase.from('profiles').update({ active: rep.active === false }).eq('id', rep.id);
+            if (error) setNotice(error.message);
+            else { setNotice(rep.active === false ? 'Representative activated.' : 'Representative deactivated.'); await loadData(); }
+            setBusy(false);
+          }}>{rep.active === false ? 'Activate' : 'Deactivate'}</button><button onClick={() => setSelectedRep(rep.id)}>Manage stores</button></div></td>
+        </tr>)}
+      </tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Users size={23}/></div><strong>{search ? 'No matching representatives' : 'No representatives registered yet'}</strong><span>{search ? 'Try another search.' : 'Create a representative login in Supabase Authentication, then refresh this page.'}</span></div>}
+    </div>
+
+    <div className="panel" style={{marginTop:18}}>
+      <div className="panel-heading"><div><h2>Store assignments</h2><p>Assign a store to one representative. Representatives only see stores assigned to them.</p></div></div>
+      <form className="store-form-grid" onSubmit={addAssignment}>
+        <label>Representative *
+          <select required value={selectedRep} onChange={e => setSelectedRep(e.target.value)}>
+            <option value="">Select representative</option>
+            {reps.map(rep => <option key={rep.id} value={rep.id}>{rep.full_name || rep.email}</option>)}
+          </select>
+        </label>
+        <label>Store *
+          <select required value={selectedStore} onChange={e => setSelectedStore(e.target.value)}>
+            <option value="">Select store</option>
+            {stores.filter(store => store.active !== false && !assignedStoreIds.has(store.id)).map(store => <option key={store.id} value={store.id}>{store.store_name}</option>)}
+          </select>
+        </label>
+        <div className="wide-field form-footer"><button className="primary-small" disabled={busy || !selectedRep || !selectedStore}><Plus size={15}/> Assign store</button></div>
+      </form>
+      {selectedRep ? <div className="table-scroll"><table><thead><tr><th>Store</th><th>Location</th><th>Assigned date</th><th>Status</th><th>Action</th></tr></thead><tbody>
+        {repAssignments.map(item => <tr key={item.id}>
+          <td><strong>{item.store?.store_name || 'Store not found'}</strong></td>
+          <td>{[item.store?.city,item.store?.lga,item.store?.state].filter(Boolean).join(', ') || '—'}</td>
+          <td>{item.assigned_at ? new Date(item.assigned_at).toLocaleDateString('en-NG') : '—'}</td>
+          <td><span className={item.active === false ? 'status-inactive' : 'status-active'}>{item.active === false ? 'Inactive' : 'Active'}</span></td>
+          <td><div className="row-actions"><button onClick={() => toggleAssignment(item)}>{item.active === false ? 'Reactivate' : 'Unassign'}</button></div></td>
+        </tr>)}
+        {repAssignments.length === 0 && <tr><td colSpan="5">No stores assigned to this representative yet.</td></tr>}
+      </tbody></table></div> : <div className="empty-state"><span>Select a representative above to view and manage their store assignments.</span></div>}
+    </div>
   </div>;
 }
 
