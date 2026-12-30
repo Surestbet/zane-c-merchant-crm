@@ -248,40 +248,19 @@ function StoresManager({ isAdmin, setNotice }) {
     if (!isAdmin || busy || !targetStores.length) return;
     const ids = targetStores.map(store => store.id);
     const names = targetStores.map(store => store.store_name);
-    const confirmed = window.confirm('PERMANENTLY DELETE ' + targetStores.length + ' store(s): ' + names.slice(0,5).join(', ') + (names.length > 5 ? ', and ' + (names.length - 5) + ' more' : '') + '? This will also permanently delete their invoices, payment records, visits, activities, follow-ups, assignments and aliases. This cannot be undone.');
+    const confirmed = window.confirm('PERMANENTLY DELETE ' + targetStores.length + ' store(s): ' + names.slice(0,5).join(', ') + (names.length > 5 ? ', and ' + (names.length - 5) + ' more' : '') + '? Their invoices, payments, visits, activities, follow-ups, assignments and aliases will also be permanently deleted. Import history will be kept but detached from these stores. This cannot be undone.');
     if (!confirmed) return;
     setBusy(true);
     setNotice('');
-    try {
-      const invoiceResult = await supabase.from('sales_invoices').select('id').in('store_id', ids);
-      if (invoiceResult.error) throw invoiceResult.error;
-      const invoiceIds = (invoiceResult.data || []).map(row => row.id);
-      if (invoiceIds.length) {
-        const paymentDelete = await supabase.from('collections').delete().in('invoice_id', invoiceIds);
-        if (paymentDelete.error) throw paymentDelete.error;
-      }
-      const childTables = ['store_followups','activities','store_visits','store_assignments','store_aliases'];
-      for (const table of childTables) {
-        const result = await supabase.from(table).delete().in('store_id', ids);
-        if (result.error) throw new Error('Could not delete linked ' + table + ': ' + result.error.message);
-      }
-      if (invoiceIds.length) {
-        const invoiceDelete = await supabase.from('sales_invoices').delete().in('id', invoiceIds);
-        if (invoiceDelete.error) throw new Error('Could not delete invoices: ' + invoiceDelete.error.message);
-      }
-      const importUpdate = await supabase.from('import_rows').update({ matched_store_id: null }).in('matched_store_id', ids);
-      if (importUpdate.error) throw new Error('Could not detach import history: ' + importUpdate.error.message);
-      const storeDelete = await supabase.from('stores').delete().in('id', ids);
-      if (storeDelete.error) throw new Error('Could not delete store profiles: ' + storeDelete.error.message);
+    const { data, error } = await supabase.rpc('admin_delete_stores', { p_store_ids: ids });
+    if (error) {
+      setNotice('Store deletion failed: ' + error.message);
+    } else {
       setSelectedIds([]);
-      setNotice('Deleted ' + ids.length + ' store(s) and their linked sales, payments and activity records.');
-      await loadStores();
-    } catch (error) {
-      setNotice('Deletion stopped: ' + (error.message || 'Unknown error') + '. Some earlier linked records may already have been deleted. Please refresh and check before trying again.');
-      await loadStores();
-    } finally {
-      setBusy(false);
+      setNotice('Deleted ' + Number(data || 0) + ' store(s), including their linked sales, payments and activity records.');
     }
+    await loadStores();
+    setBusy(false);
   }
 
   async function deleteStore(store) {
