@@ -133,7 +133,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' && isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' && isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -1024,6 +1024,143 @@ function RepresentativesManager({ setNotice }) {
         {repAssignments.length === 0 && <tr><td colSpan="5">No stores assigned to this representative yet.</td></tr>}
       </tbody></table></div> : <div className="empty-state"><span>Select a representative above to view and manage their store assignments.</span></div>}
     </div>
+  </div>;
+}
+
+function FollowUpCentre({ isAdmin, setNotice }) {
+  const [stores, setStores] = useState([]);
+  const [followups, setFollowups] = useState([]);
+  const [balances, setBalances] = useState({});
+  const [showForm, setShowForm] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('pending');
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState({
+    store_id: '', follow_up_type: 'payment',
+    due_date: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }),
+    notes: ''
+  });
+
+  async function loadFollowups() {
+    setBusy(true);
+    const [storeResult, followupResult, reportResult] = await Promise.all([
+      supabase.from('stores').select('id,store_name,phone,contact_person,city,lga').eq('active', true).order('store_name'),
+      supabase.from('store_followups').select('id,store_id,follow_up_type,due_date,status,notes,outcome,created_by,completed_at,created_at,stores(store_name,phone,city)').order('due_date', { ascending: true }),
+      supabase.from('invoice_financial_report').select('store_id,outstanding,overdue_amount')
+    ]);
+    const errors = [storeResult.error, followupResult.error, reportResult.error].filter(Boolean);
+    if (errors.length) {
+      setNotice(errors.map(error => error.message).join(' · '));
+      setBusy(false);
+      return;
+    }
+    const balanceMap = {};
+    for (const row of reportResult.data || []) {
+      const current = balanceMap[row.store_id] || { outstanding: 0, overdue: 0 };
+      current.outstanding += Number(row.outstanding || 0);
+      current.overdue += Number(row.overdue_amount || 0);
+      balanceMap[row.store_id] = current;
+    }
+    setStores(storeResult.data || []);
+    setFollowups(followupResult.data || []);
+    setBalances(balanceMap);
+    setBusy(false);
+  }
+
+  useEffect(() => { loadFollowups(); }, []);
+
+  async function saveFollowup(event) {
+    event.preventDefault();
+    if (!form.store_id) { setNotice('Please select a store.'); return; }
+    setBusy(true);
+    const { error } = await supabase.from('store_followups').insert({
+      store_id: form.store_id,
+      follow_up_type: form.follow_up_type,
+      due_date: form.due_date,
+      notes: form.notes.trim() || null
+    });
+    if (error) setNotice(error.message);
+    else {
+      setNotice('Follow-up scheduled successfully.');
+      setShowForm(false);
+      setForm({ store_id: '', follow_up_type: 'payment', due_date: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }), notes: '' });
+      await loadFollowups();
+    }
+    setBusy(false);
+  }
+
+  async function updateFollowup(item, status) {
+    setBusy(true);
+    const payload = { status, completed_at: status === 'completed' ? new Date().toISOString() : null };
+    const { error } = await supabase.from('store_followups').update(payload).eq('id', item.id);
+    if (error) setNotice(error.message);
+    else { setNotice(status === 'completed' ? 'Follow-up marked completed.' : 'Follow-up reopened.'); await loadFollowups(); }
+    setBusy(false);
+  }
+
+  function whatsappLink(item) {
+    const store = stores.find(row => row.id === item.store_id) || item.stores || {};
+    const phone = String(store.phone || '').replace(/\D/g, '');
+    if (!phone) return '';
+    const balance = balances[item.store_id] || { outstanding: 0, overdue: 0 };
+    const due = balance.outstanding;
+    const message = item.follow_up_type === 'payment'
+      ? 'Hello ' + (store.contact_person || 'there') + ', this is a friendly payment reminder from Zane C Merchant Enterprise. Your outstanding account balance is ' + money(due) + '. Please let us know when payment can be made. Thank you.'
+      : 'Hello ' + (store.contact_person || 'there') + ', this is ' + (item.follow_up_type === 'order' ? 'a follow-up on your next order' : 'a relationship check-in') + ' from Zane C Merchant Enterprise. Please let us know how we can assist. Thank you.';
+    return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
+  }
+
+  const visible = followups.filter(item => {
+    const matchesStatus = filter === 'all' || item.status === filter;
+    const storeName = item.stores?.store_name || '';
+    const matchesSearch = [storeName, item.follow_up_type, item.notes].some(value => String(value || '').toLowerCase().includes(search.toLowerCase()));
+    return matchesStatus && matchesSearch;
+  });
+  const pendingCount = followups.filter(item => item.status === 'pending').length;
+  const completedCount = followups.filter(item => item.status === 'completed').length;
+  const overdueCount = followups.filter(item => item.status === 'pending' && item.due_date < new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' })).length;
+
+  return <div className="followup-workspace">
+    <div className="followup-hero">
+      <div><span className="followup-eyebrow">CUSTOMER RELATIONSHIP MANAGEMENT</span><h2>Follow-up centre</h2><p>Keep payment, order and relationship follow-ups organised.</p></div>
+      <button className="followup-add" onClick={() => setShowForm(v => !v)}><Plus size={16}/> Schedule follow-up</button>
+    </div>
+    <div className="followup-stats">
+      <div><span>Pending</span><strong>{pendingCount}</strong></div>
+      <div><span>Completed</span><strong>{completedCount}</strong></div>
+      <div className="followup-stat-alert"><span>Past due</span><strong>{overdueCount}</strong></div>
+    </div>
+    {showForm && <form className="panel followup-form" onSubmit={saveFollowup}>
+      <div className="panel-heading"><div><h2>Schedule a follow-up</h2><p>Choose the store and the reason for contacting them.</p></div><button type="button" className="icon-btn" onClick={() => setShowForm(false)}><X size={18}/></button></div>
+      <div className="followup-form-grid">
+        <label>Store *<select required value={form.store_id} onChange={e => setForm({ ...form, store_id: e.target.value })}><option value="">Select a store</option>{stores.map(store => <option key={store.id} value={store.id}>{store.store_name}</option>)}</select></label>
+        <label>Follow-up type<select value={form.follow_up_type} onChange={e => setForm({ ...form, follow_up_type: e.target.value })}><option value="payment">Payment reminder</option><option value="order">Order follow-up</option><option value="relationship">Relationship check</option><option value="visit">Store visit</option><option value="other">Other</option></select></label>
+        <label>Due date<input type="date" required value={form.due_date} onChange={e => setForm({ ...form, due_date: e.target.value })}/></label>
+        <label className="followup-wide">Notes<textarea rows="3" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="What should be discussed or checked?"/></label>
+      </div>
+      <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save follow-up'}</button></div>
+    </form>}
+    <div className="panel followup-list-panel">
+      <div className="panel-heading"><div><h2>Follow-up tasks</h2><p>{isAdmin ? 'Team-wide follow-up records.' : 'Follow-ups you have scheduled for your assigned stores.'}</p></div><button className="secondary-btn" onClick={loadFollowups} disabled={busy}><Activity size={15}/> Refresh</button></div>
+      <div className="followup-toolbar">
+        <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search store or task…"/></div>
+        <select value={filter} onChange={e => setFilter(e.target.value)}><option value="pending">Pending</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="all">All tasks</option></select>
+      </div>
+      {visible.length ? <div className="followup-cards">{visible.map(item => {
+        const store = stores.find(row => row.id === item.store_id) || item.stores || {};
+        const balance = balances[item.store_id] || { outstanding: 0, overdue: 0 };
+        const wa = whatsappLink(item);
+        const late = item.status === 'pending' && item.due_date < new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+        return <article className="followup-card" key={item.id}>
+          <div className="followup-card-main"><div className="followup-task-icon"><ClipboardList size={18}/></div><div className="followup-task-info"><strong>{store.store_name || 'Store'}</strong><span>{({ payment: 'Payment reminder', order: 'Order follow-up', relationship: 'Relationship check', visit: 'Store visit', other: 'Other' })[item.follow_up_type] || item.follow_up_type}</span></div><span className={'followup-status ' + (item.status === 'completed' ? 'done' : late ? 'late' : 'waiting')}>{item.status === 'completed' ? 'Completed' : late ? 'Past due' : item.status}</span></div>
+          <div className="followup-card-meta"><span><CalendarDays size={13}/> Due {item.due_date}</span>{store.city && <span>{store.city}</span>}</div>
+          {item.notes && <p className="followup-notes">{item.notes}</p>}
+          {item.follow_up_type === 'payment' && <div className="followup-balance"><span>Outstanding balance</span><strong>{money(balance.outstanding)}</strong>{balance.overdue > 0 && <small>{money(balance.overdue)} overdue</small>}</div>}
+          <div className="followup-actions">{item.status === 'pending' ? <button className="primary-small" disabled={busy} onClick={() => updateFollowup(item, 'completed')}><CheckCircle2 size={14}/> Mark complete</button> : item.status === 'completed' ? <button className="secondary-btn" disabled={busy} onClick={() => updateFollowup(item, 'pending')}>Reopen</button> : null}{wa && <a className="followup-whatsapp" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14}/> WhatsApp</a>}</div>
+        </article>;
+      })}</div> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={23}/></div><strong>{busy ? 'Loading follow-ups…' : 'No follow-up tasks found'}</strong><span>Schedule a payment, order or relationship follow-up to get started.</span></div>}
+    </div>
+    <div className="rep-dashboard-note"><CheckCircle2 size={17}/><span>Payment reminders use the live outstanding balance from invoice records. WhatsApp opens a prepared message for you to review before sending.</span></div>
   </div>;
 }
 
