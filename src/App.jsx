@@ -107,7 +107,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -373,6 +373,140 @@ function InvoicesManager({ isAdmin, setNotice }) {
       {busy && rows.length === 0 ? <div className="empty-state">Loading invoices…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Invoice</th><th>Store</th><th>Supply date</th><th>Due date</th><th className="right">Target</th><th className="right">Achievement</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(row => <tr key={row.id}><td className="invoice-no">{row.invoice_number || '—'}</td><td>{row.stores?.store_name || 'Store'}</td><td>{row.supplied_date || '—'}</td><td>{row.due_date || '—'}</td><td className="right">{money(row.target)}</td><td className="right amount">{money(row.achievement)}</td>{isAdmin && <td><div className="row-actions"><button onClick={() => editInvoice(row)}>Edit</button><button className="danger-action" onClick={() => deleteInvoice(row)}>Delete</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={23}/></div><strong>{search ? 'No matching invoices' : 'No sales invoices recorded yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Add invoice to record your first supply.' : 'Invoices for your assigned stores will appear here.'}</span></div>}
     </div>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Credit terms are supported.</strong> New invoices default to 21 credit days. If you leave the due date blank, the database calculates it from the supply date. You can enter a different due date for historical invoices.</span></div>
+  </div>;
+}
+
+
+function CollectionsManager({ isAdmin, setNotice }) {
+  const blank = { invoice_id: '', amount: '', payment_date: '', method: 'Bank transfer', reference: '', notes: '' };
+  const [rows, setRows] = useState([]);
+  const [invoices, setInvoices] = useState([]);
+  const [search, setSearch] = useState('');
+  const [form, setForm] = useState(blank);
+  const [editingId, setEditingId] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function loadCollections() {
+    setBusy(true);
+    const [paymentResult, invoiceResult] = await Promise.all([
+      supabase.from('collections')
+        .select('id,invoice_id,amount,payment_date,reference,method,notes,sales_invoices(invoice_number,achievement,stores(store_name))')
+        .order('payment_date', { ascending: false }),
+      supabase.from('sales_invoices')
+        .select('id,invoice_number,achievement,supplied_date,due_date,stores(store_name)')
+        .order('supplied_date', { ascending: false })
+    ]);
+    if (paymentResult.error || invoiceResult.error) {
+      setNotice([paymentResult.error, invoiceResult.error].filter(Boolean).map(e => e.message).join(' · '));
+    } else {
+      setRows(paymentResult.data || []);
+      setInvoices(invoiceResult.data || []);
+    }
+    setBusy(false);
+  }
+
+  useEffect(() => { loadCollections(); }, []);
+
+  function startNew() {
+    setEditingId(null);
+    setForm({ ...blank, payment_date: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }) });
+    setShowForm(true);
+    setNotice('');
+  }
+
+  function editPayment(row) {
+    setEditingId(row.id);
+    setForm({
+      invoice_id: row.invoice_id || '',
+      amount: row.amount ?? '',
+      payment_date: row.payment_date || '',
+      method: row.method || 'Bank transfer',
+      reference: row.reference || '',
+      notes: row.notes || ''
+    });
+    setShowForm(true);
+    setNotice('');
+  }
+
+  async function savePayment(e) {
+    e.preventDefault();
+    if (!isAdmin) return;
+    if (!form.invoice_id) { setNotice('Please select the invoice this payment belongs to.'); return; }
+    if (!(Number(form.amount) > 0)) { setNotice('Enter a payment amount greater than zero.'); return; }
+    setBusy(true);
+    setNotice('');
+    const payload = {
+      invoice_id: form.invoice_id,
+      amount: Number(form.amount),
+      payment_date: form.payment_date,
+      method: form.method || null,
+      reference: form.reference.trim() || null,
+      notes: form.notes.trim() || null
+    };
+    const result = editingId
+      ? await supabase.from('collections').update(payload).eq('id', editingId)
+      : await supabase.from('collections').insert(payload);
+    if (result.error) {
+      setNotice(result.error.message);
+      setBusy(false);
+      return;
+    }
+    setShowForm(false);
+    setEditingId(null);
+    setForm(blank);
+    await loadCollections();
+    setNotice(editingId ? 'Payment record updated.' : 'Payment recorded successfully. Invoice balance will recalculate automatically.');
+  }
+
+  async function deletePayment(row) {
+    if (!isAdmin) return;
+    if (!window.confirm('Delete this payment record? The invoice outstanding balance will increase.')) return;
+    setBusy(true);
+    const { error } = await supabase.from('collections').delete().eq('id', row.id);
+    if (error) setNotice(error.message);
+    else {
+      setNotice('Payment record deleted. Invoice balance recalculated.');
+      await loadCollections();
+    }
+    setBusy(false);
+  }
+
+  const filtered = rows.filter(r => [
+    r.reference, r.method, r.payment_date, r.sales_invoices?.invoice_number,
+    r.sales_invoices?.stores?.store_name
+  ].some(v => String(v || '').toLowerCase().includes(search.toLowerCase())));
+  const total = filtered.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+
+  return <div className="stores-workspace">
+    <div className="section-title">
+      <div><h2>Customer collections</h2><p>{isAdmin ? 'Record payments and allocate each one to its exact sales invoice.' : 'View payments recorded against invoices for your assigned stores.'}</p></div>
+      <div className="store-actions"><button className="secondary-btn" onClick={loadCollections}>Refresh</button>{isAdmin && <button className="primary-small" onClick={startNew}><Plus size={15}/> Record payment</button>}</div>
+    </div>
+    {showForm && isAdmin && <form className="panel store-form" onSubmit={savePayment}>
+      <div className="panel-heading"><div><h2>{editingId ? 'Edit payment' : 'Record customer payment'}</h2><p>Select the exact invoice so its outstanding balance is updated correctly.</p></div><button type="button" className="icon-btn" onClick={() => setShowForm(false)}><X size={18}/></button></div>
+      <div className="store-form-grid">
+        <label className="wide-field">Invoice / Store *
+          <select required value={form.invoice_id} onChange={e => setForm({...form,invoice_id:e.target.value})}>
+            <option value="">Select an invoice</option>
+            {invoices.map(inv => <option key={inv.id} value={inv.id}>{inv.stores?.store_name || 'Store'} · {inv.invoice_number || 'No invoice number'} · {money(inv.achievement)}</option>)}
+          </select>
+        </label>
+        <label>Amount received (₦) *<input type="number" min="0.01" step="0.01" required value={form.amount} onChange={e => setForm({...form,amount:e.target.value})} placeholder="Enter amount received"/></label>
+        <label>Payment date *<input type="date" required value={form.payment_date} onChange={e => setForm({...form,payment_date:e.target.value})}/></label>
+        <label>Payment method<select value={form.method} onChange={e => setForm({...form,method:e.target.value})}><option>Bank transfer</option><option>Cash</option><option>POS</option><option>Cheque</option><option>Other</option></select></label>
+        <label>Payment reference<input value={form.reference} onChange={e => setForm({...form,reference:e.target.value})} placeholder="Transfer / receipt reference"/></label>
+        <label className="wide-field">Notes<input value={form.notes} onChange={e => setForm({...form,notes:e.target.value})} placeholder="Optional notes"/></label>
+      </div>
+      <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save payment'}</button></div>
+    </form>}
+    <div className="panel">
+      <div className="panel-heading"><div><h2>Payment records</h2><p>Each payment is linked to one invoice. Multiple part-payments are supported.</p></div><span className="table-count">{filtered.length} payments</span></div>
+      <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search store, invoice, date or reference…"/></div>
+      {busy && rows.length === 0 ? <div className="empty-state">Loading payments…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Payment date</th><th>Store / Invoice</th><th>Method / Reference</th><th className="right">Amount received</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(row => <tr key={row.id}><td>{row.payment_date || '—'}</td><td><strong>{row.sales_invoices?.stores?.store_name || 'Store'}</strong><br/><small>{row.sales_invoices?.invoice_number || 'No invoice number'}</small></td><td>{row.method || '—'}<br/><small>{row.reference || '—'}</small></td><td className="right amount">{money(row.amount)}</td>{isAdmin && <td><div className="row-actions"><button onClick={() => editPayment(row)}>Edit</button><button className="danger-action" onClick={() => deletePayment(row)}>Delete</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Wallet size={23}/></div><strong>{search ? 'No matching payments' : 'No payments recorded yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Record payment to enter a customer collection.' : 'Verified payments for your assigned stores will appear here.'}</span></div>}
+      {filtered.length > 0 && <div className="collection-total"><span>Total in this list</span><strong>{money(total)}</strong></div>}
+    </div>
+    <div className="info-note"><CheckCircle2 size={18}/><span><strong>Invoice balances update from payment records.</strong> Always select the correct invoice. Do not enter one store-level payment against multiple invoices unless the amount has been properly split.</span></div>
   </div>;
 }
 
