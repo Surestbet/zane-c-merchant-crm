@@ -4,7 +4,7 @@ import {
   Activity, AlertCircle, ArrowDownToLine, Building2, CalendarDays,
   CheckCircle2, ChevronDown, ClipboardList, CreditCard, LayoutDashboard,
   LogOut, Menu, MessageCircle, Plus, Search, Settings, Store, Users,
-  Wallet, X, Target, TrendingUp
+  Wallet, X, Target, TrendingUp, PhoneCall
 } from 'lucide-react';
 
 const navItems = [
@@ -1110,6 +1110,14 @@ function FollowUpCentre({ isAdmin, setNotice }) {
     return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
   }
 
+  function callLink(item) {
+    const store = stores.find(row => row.id === item.store_id) || item.stores || {};
+    const rawPhone = String(store.phone || '').trim();
+    if (!rawPhone) return '';
+    const phone = rawPhone.replace(/[^\\d+]/g, '');
+    return phone ? 'tel:' + phone : '';
+  }
+
   const visible = followups.filter(item => {
     const matchesStatus = filter === 'all' || item.status === filter;
     const storeName = item.stores?.store_name || '';
@@ -1150,13 +1158,14 @@ function FollowUpCentre({ isAdmin, setNotice }) {
         const store = stores.find(row => row.id === item.store_id) || item.stores || {};
         const balance = balances[item.store_id] || { outstanding: 0, overdue: 0 };
         const wa = whatsappLink(item);
+        const call = callLink(item);
         const late = item.status === 'pending' && item.due_date < new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
         return <article className="followup-card" key={item.id}>
           <div className="followup-card-main"><div className="followup-task-icon"><ClipboardList size={18}/></div><div className="followup-task-info"><strong>{store.store_name || 'Store'}</strong><span>{({ payment: 'Payment reminder', order: 'Order follow-up', relationship: 'Relationship check', visit: 'Store visit', other: 'Other' })[item.follow_up_type] || item.follow_up_type}</span></div><span className={'followup-status ' + (item.status === 'completed' ? 'done' : late ? 'late' : 'waiting')}>{item.status === 'completed' ? 'Completed' : late ? 'Past due' : item.status}</span></div>
           <div className="followup-card-meta"><span><CalendarDays size={13}/> Due {item.due_date}</span>{store.city && <span>{store.city}</span>}</div>
           {item.notes && <p className="followup-notes">{item.notes}</p>}
           {item.follow_up_type === 'payment' && <div className="followup-balance"><span>Outstanding balance</span><strong>{money(balance.outstanding)}</strong>{balance.overdue > 0 && <small>{money(balance.overdue)} overdue</small>}</div>}
-          <div className="followup-actions">{item.status === 'pending' ? <button className="primary-small" disabled={busy} onClick={() => updateFollowup(item, 'completed')}><CheckCircle2 size={14}/> Mark complete</button> : item.status === 'completed' ? <button className="secondary-btn" disabled={busy} onClick={() => updateFollowup(item, 'pending')}>Reopen</button> : null}{wa && <a className="followup-whatsapp" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14}/> WhatsApp</a>}</div>
+          <div className="followup-actions">{item.status === 'pending' ? <button className="primary-small" disabled={busy} onClick={() => updateFollowup(item, 'completed')}><CheckCircle2 size={14}/> Mark complete</button> : item.status === 'completed' ? <button className="secondary-btn" disabled={busy} onClick={() => updateFollowup(item, 'pending')}>Reopen</button> : null}{call && <a className="followup-call" href={call}><PhoneCall size={14}/> Call store</a>}{wa && <a className="followup-whatsapp" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14}/> WhatsApp</a>}</div>
         </article>;
       })}</div> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={23}/></div><strong>{busy ? 'Loading follow-ups…' : 'No follow-up tasks found'}</strong><span>Schedule a payment, order or relationship follow-up to get started.</span></div>}
     </div>
