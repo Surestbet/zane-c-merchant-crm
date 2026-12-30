@@ -1076,13 +1076,16 @@ function RepresentativeActivityReport({ setNotice }) {
       const responses = repFollowups.filter(row => row.customer_response || row.outcome);
       const commitments = repFollowups.filter(row => row.commitment);
       const calls = repActivities.filter(row => String(row.activity_type || '').toLowerCase().includes('call'));
+      // Older call reminders were stored on activities.next_follow_up, not store_followups.
+      const pendingCalls = calls.filter(row => row.next_follow_up);
+      const overdueCalls = pendingCalls.filter(row => row.next_follow_up < today);
       const latest = [
         ...repActivities.map(row => ({ date: row.created_at, type: row.activity_type || 'Activity' })),
         ...repVisits.map(row => ({ date: row.visit_time, type: 'Store visit' })),
         ...repFollowups.map(row => ({ date: row.updated_at || row.created_at, type: 'Follow-up' }))
       ].filter(row => row.date).sort((a,b) => new Date(b.date) - new Date(a.date))[0];
       return {
-        ...rep, repActivities, repVisits, repFollowups, completed, pending, overdue, responses, commitments, calls, latest,
+        ...rep, repActivities, repVisits, repFollowups, completed, pending, overdue, responses, commitments, calls, pendingCalls, overdueCalls, latest,
         totalInteractions: repActivities.length + repVisits.length,
       };
     });
@@ -1101,8 +1104,8 @@ function RepresentativeActivityReport({ setNotice }) {
     visits: acc.visits + rep.repVisits.length,
     activities: acc.activities + rep.repActivities.length,
     completed: acc.completed + rep.completed.length,
-    pending: acc.pending + rep.pending.length,
-    overdue: acc.overdue + rep.overdue.length,
+    pending: acc.pending + rep.pending.length + rep.pendingCalls.length,
+    overdue: acc.overdue + rep.overdue.length + rep.overdueCalls.length,
     responses: acc.responses + rep.responses.length
   }), { reps: 0, visits: 0, activities: 0, completed: 0, pending: 0, overdue: 0, responses: 0 });
 
@@ -1140,8 +1143,8 @@ function RepresentativeActivityReport({ setNotice }) {
             <div><small>Activities</small><strong>{rep.repActivities.length}</strong></div>
             <div><small>Calls logged</small><strong>{rep.calls.length}</strong></div>
             <div><small>Completed</small><strong>{rep.completed.length}</strong></div>
-            <div><small>Pending</small><strong>{rep.pending.length}</strong></div>
-            <div><small>Overdue</small><strong className={rep.overdue.length ? 'activity-danger' : ''}>{rep.overdue.length}</strong></div>
+            <div><small>Pending calls & follow-ups</small><strong>{rep.pending.length + rep.pendingCalls.length}</strong></div>
+            <div><small>Overdue</small><strong className={rep.overdue.length + rep.overdueCalls.length ? 'activity-danger' : ''}>{rep.overdue.length + rep.overdueCalls.length}</strong></div>
           </div>
           <details className="activity-rep-details">
             <summary>View visits, activities and customer follow-ups <span>{rep.totalInteractions + rep.repFollowups.length} records</span></summary>
@@ -1150,6 +1153,9 @@ function RepresentativeActivityReport({ setNotice }) {
             </div>
             <div className="activity-detail-section"><h4>Activities and calls ({rep.repActivities.length})</h4>
               {rep.repActivities.length ? <div className="activity-record-list">{rep.repActivities.map(row => <article key={'a'+row.id}><div><strong>{storeText(row)} · {row.activity_type || 'Activity'}</strong><small>{dateText(row.created_at)}</small></div>{row.message && <p>{row.message}</p>}{row.outcome && <span>Outcome: {row.outcome}</span>}{row.next_follow_up && <small>Next follow-up: {row.next_follow_up}</small>}</article>)}</div> : <p className="activity-empty">No activities recorded.</p>}
+            </div>
+            <div className="activity-detail-section"><h4>Pending calls from earlier activity records ({rep.pendingCalls.length})</h4>
+              {rep.pendingCalls.length ? <div className="activity-record-list">{rep.pendingCalls.map(row => <article key={'pc'+row.id}><div><strong>{storeText(row)} · {row.activity_type || 'Call'}</strong><small>Call logged {dateText(row.created_at)} · Next follow-up {row.next_follow_up}</small></div><span className={row.next_follow_up < today ? 'activity-danger' : 'activity-complete'}>{row.next_follow_up < today ? 'Overdue call' : 'Pending call'}</span>{row.message && <p>{row.message}</p>}{row.outcome && <p>Last outcome: {row.outcome}</p>}</article>)}</div> : <p className="activity-empty">No pending calls saved in earlier activity records.</p>}
             </div>
             <div className="activity-detail-section"><h4>Customer follow-ups ({rep.repFollowups.length})</h4>
               {rep.repFollowups.length ? <div className="activity-record-list">{rep.repFollowups.map(row => <article key={'f'+row.id}><div><strong>{storeText(row)} · {row.follow_up_type}</strong><small>Created {dateText(row.created_at)} · Due {row.due_date || '—'}</small></div><span className={row.status === 'completed' ? 'activity-complete' : row.status === 'pending' && row.due_date < new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }) ? 'activity-danger' : ''}>{row.status}</span>{row.call_result && <small>Call: {row.call_result.replaceAll('_',' ')}</small>}{row.customer_response && <p>Customer: {row.customer_response}</p>}{row.commitment && <p>Commitment: {row.commitment}</p>}{row.next_follow_up_date && <small>Next contact: {row.next_follow_up_date}</small>}{row.notes && <p>Notes: {row.notes}</p>}</article>)}</div> : <p className="activity-empty">No follow-ups recorded by this representative.</p>}
