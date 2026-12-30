@@ -125,3 +125,22 @@
 .followup-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:13px}
 .followup-whatsapp{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #d8eadc;border-radius:8px;color:#267347;background:#f3faf4;font-size:9px;font-weight:800;text-decoration:none}
 @media(max-width:700px){.followup-workspace{gap:12px}.followup-hero{align-items:flex-start;flex-direction:column;padding:18px 16px;gap:13px}.followup-hero h2{font-size:19px}.followup-hero p{font-size:10px;line-height:1.5}.followup-add{padding:9px 11px}.followup-stats{gap:8px}.followup-stats>div{padding:12px}.followup-stats span{font-size:8px}.followup-stats strong{font-size:19px}.followup-form{padding:13px}.followup-form-grid{grid-template-columns:1fr;gap:10px}.followup-wide{grid-column:auto}.followup-toolbar{padding:0 12px 12px;flex-direction:column;align-items:stretch}.followup-cards{grid-template-columns:1fr;padding:0 12px 13px;gap:9px}.followup-card{padding:12px}.followup-task-info strong{font-size:11px}.followup-status{font-size:7px}}
+
+
+.followup-call {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 8px 13px;
+  border: 1px solid #b8d9c8;
+  border-radius: 9px;
+  background: #edf8f1;
+  color: #176b3a;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background .18s ease, transform .18s ease;
+}
+.followup-call:hover { background: #dff1e6; transform: translateY(-1px); }
