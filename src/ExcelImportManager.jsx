@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { supabase } from './supabaseClient.js';
 import { Upload, FileSpreadsheet, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
@@ -32,6 +32,8 @@ export default function ExcelImportManager({ userId, setNotice }) {
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState([]);
   const [matches, setMatches] = useState({});
+  const [existingStores, setExistingStores] = useState([]);
+  useEffect(() => { supabase.from('stores').select('id,store_name').order('store_name').then(({data}) => setExistingStores(data || [])); }, []);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
 
@@ -128,7 +130,7 @@ export default function ExcelImportManager({ userId, setNotice }) {
     {!!rows.length && <>
       <div className="excel-summary"><div><span>Spreadsheet rows</span><strong>{rows.length}</strong></div><div><span>Valid rows</span><strong>{validCount}</strong></div><div><span>Store names matched</span><strong>{matchedCount}/{storeGroups.length}</strong></div></div>
       <div className="panel excel-match-panel"><div className="panel-heading"><div><h2>Match store names</h2><p>Existing stores are matched automatically when names are identical. Choose Add new only when the store is genuinely new.</p></div></div>
-        {storeGroups.map(g => <div className="excel-match-row" key={g.key}><strong>{g.name}</strong><select value={matches[g.key] || ''} onChange={e => setMatches(old => ({...old,[g.key]:e.target.value}))}><option value="">Choose existing store…</option><option value="__new__">＋ Add as a new store</option>{Object.entries(Object.fromEntries([])).map(()=>null)}{/** store choices are loaded below from the existing matches list */}</select></div>)}
+        {storeGroups.map(g => <div className="excel-match-row" key={g.key}><strong>{g.name}</strong><select value={matches[g.key] || ''} onChange={e => setMatches(old => ({...old,[g.key]:e.target.value}))}><option value="">Choose existing store…</option><option value="__new__">＋ Add as a new store</option>{existingStores.map(store => <option key={store.id} value={store.id}>{store.store_name}</option>)}</select></div>)}
         <p className="excel-hint">Only exact name matches are preselected. For other names, choose an existing store in the dropdown or add a new store.</p>
       </div>
       <div className="panel"><div className="panel-heading"><div><h2>Import preview</h2><p>Review the first 30 rows before saving.</p></div><button className="secondary-btn" onClick={()=>{setRows([]);setMatches({});}}>Clear preview</button></div>
