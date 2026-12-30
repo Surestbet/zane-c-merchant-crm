@@ -107,7 +107,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -243,6 +243,136 @@ function StoresManager({ isAdmin, setNotice }) {
       {busy && stores.length === 0 ? <div className="empty-state">Loading stores…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Store</th><th>Contact</th><th>Phone</th><th>Location</th><th>Status</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(store => <tr key={store.id}><td className="invoice-no">{store.store_name}</td><td>{store.contact_person || '—'}</td><td>{store.phone || '—'}</td><td>{[store.city,store.lga,store.state].filter(Boolean).join(', ') || store.address || '—'}</td><td><span className={store.active ? 'status-active' : 'status-inactive'}>{store.active ? 'Active' : 'Inactive'}</span></td>{isAdmin && <td><div className="row-actions"><button onClick={() => startEdit(store)}>Edit</button><button onClick={() => toggleActive(store)}>{store.active ? 'Deactivate' : 'Reactivate'}</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Store size={23}/></div><strong>{search ? 'No matching stores' : 'No stores added yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Add store to register your first supermarket or KAM store.' : 'No stores are assigned to your account yet.'}</span></div>}
     </div>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Store records are kept separate from sales.</strong> The same supermarket can have many invoices without creating duplicate store profiles.</span></div>
+  </div>;
+}
+
+
+function InvoicesManager({ isAdmin, setNotice }) {
+  const blank = { store_id: '', invoice_number: '', supplied_date: '', target: '', achievement: '', credit_days: '21', due_date: '', notes: '' };
+  const [rows, setRows] = useState([]);
+  const [stores, setStores] = useState([]);
+  const [search, setSearch] = useState('');
+  const [form, setForm] = useState(blank);
+  const [editingId, setEditingId] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function loadInvoices() {
+    setBusy(true);
+    const [invoiceResult, storeResult] = await Promise.all([
+      supabase.from('sales_invoices')
+        .select('id,store_id,invoice_number,supplied_date,target,achievement,credit_days,due_date,notes,stores(store_name)')
+        .order('supplied_date', { ascending: false }),
+      supabase.from('stores').select('id,store_name').eq('active', true).order('store_name')
+    ]);
+    if (invoiceResult.error || storeResult.error) {
+      setNotice([invoiceResult.error, storeResult.error].filter(Boolean).map(e => e.message).join(' · '));
+    } else {
+      setRows(invoiceResult.data || []);
+      setStores(storeResult.data || []);
+    }
+    setBusy(false);
+  }
+
+  useEffect(() => { loadInvoices(); }, []);
+
+  function newInvoice() {
+    setEditingId(null);
+    setForm(blank);
+    setShowForm(true);
+    setNotice('');
+  }
+
+  function editInvoice(row) {
+    setEditingId(row.id);
+    setForm({
+      store_id: row.store_id || '',
+      invoice_number: row.invoice_number || '',
+      supplied_date: row.supplied_date || '',
+      target: row.target ?? '',
+      achievement: row.achievement ?? '',
+      credit_days: String(row.credit_days ?? 21),
+      due_date: row.due_date || '',
+      notes: row.notes || ''
+    });
+    setShowForm(true);
+    setNotice('');
+  }
+
+  async function saveInvoice(e) {
+    e.preventDefault();
+    if (!isAdmin) return;
+    if (!form.store_id) { setNotice('Please select a store.'); return; }
+    setBusy(true);
+    setNotice('');
+    const payload = {
+      store_id: form.store_id,
+      invoice_number: form.invoice_number.trim() || null,
+      supplied_date: form.supplied_date,
+      target: Number(form.target || 0),
+      achievement: Number(form.achievement || 0),
+      credit_days: Number(form.credit_days || 21),
+      due_date: form.due_date || null,
+      notes: form.notes.trim() || null
+    };
+    const result = editingId
+      ? await supabase.from('sales_invoices').update(payload).eq('id', editingId)
+      : await supabase.from('sales_invoices').insert(payload);
+    if (result.error) {
+      setNotice(result.error.message);
+      setBusy(false);
+      return;
+    }
+    setShowForm(false);
+    setEditingId(null);
+    setForm(blank);
+    await loadInvoices();
+    setNotice(editingId ? 'Invoice updated successfully.' : 'Sales invoice saved successfully.');
+  }
+
+  async function deleteInvoice(row) {
+    if (!isAdmin) return;
+    const label = row.invoice_number || row.supplied_date || 'this invoice';
+    if (!window.confirm('Delete ' + label + '? This cannot be undone.')) return;
+    setBusy(true);
+    const { error } = await supabase.from('sales_invoices').delete().eq('id', row.id);
+    if (error) setNotice(error.message);
+    else {
+      setNotice('Invoice deleted.');
+      await loadInvoices();
+    }
+    setBusy(false);
+  }
+
+  const filtered = rows.filter(r => [
+    r.invoice_number, r.stores?.store_name, r.supplied_date
+  ].some(v => String(v || '').toLowerCase().includes(search.toLowerCase())));
+
+  return <div className="stores-workspace">
+    <div className="section-title">
+      <div><h2>Sales invoices</h2><p>{isAdmin ? 'Record and maintain official supplies to each store.' : 'View invoices for stores assigned to you.'}</p></div>
+      <div className="store-actions"><button className="secondary-btn" onClick={loadInvoices}>Refresh</button>{isAdmin && <button className="primary-small" onClick={newInvoice}><Plus size={15}/> Add invoice</button>}</div>
+    </div>
+    {showForm && isAdmin && <form className="panel store-form" onSubmit={saveInvoice}>
+      <div className="panel-heading"><div><h2>{editingId ? 'Edit sales invoice' : 'Add sales invoice'}</h2><p>Each supply is recorded as a separate invoice under the selected store.</p></div><button type="button" className="icon-btn" onClick={() => setShowForm(false)}><X size={18}/></button></div>
+      <div className="store-form-grid">
+        <label>Store / KAM account *<select required value={form.store_id} onChange={e => setForm({...form,store_id:e.target.value})}><option value="">Select a store</option>{stores.map(s => <option key={s.id} value={s.id}>{s.store_name}</option>)}</select></label>
+        <label>Invoice number<input value={form.invoice_number} onChange={e => setForm({...form,invoice_number:e.target.value})} placeholder="Invoice reference"/></label>
+        <label>Supply date *<input type="date" required value={form.supplied_date} onChange={e => setForm({...form,supplied_date:e.target.value})}/></label>
+        <label>Credit days<input type="number" min="0" step="1" value={form.credit_days} onChange={e => setForm({...form,credit_days:e.target.value})}/></label>
+        <label>Sales target (₦)<input type="number" min="0" step="0.01" value={form.target} onChange={e => setForm({...form,target:e.target.value})} placeholder="0.00"/></label>
+        <label>Achievement / invoice amount (₦) *<input type="number" min="0" step="0.01" required value={form.achievement} onChange={e => setForm({...form,achievement:e.target.value})} placeholder="Amount supplied"/></label>
+        <label>Due date (optional)<input type="date" value={form.due_date} onChange={e => setForm({...form,due_date:e.target.value})}/></label>
+        <label className="wide-field">Notes<input value={form.notes} onChange={e => setForm({...form,notes:e.target.value})} placeholder="Optional supply notes"/></label>
+      </div>
+      <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save invoice'}</button></div>
+    </form>}
+    <div className="panel">
+      <div className="panel-heading"><div><h2>Recorded supplies</h2><p>Invoices remain separate, even when a store has multiple supplies.</p></div><span className="table-count">{filtered.length} invoices</span></div>
+      <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search invoice, store or supply date…"/></div>
+      {busy && rows.length === 0 ? <div className="empty-state">Loading invoices…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Invoice</th><th>Store</th><th>Supply date</th><th>Due date</th><th className="right">Target</th><th className="right">Achievement</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(row => <tr key={row.id}><td className="invoice-no">{row.invoice_number || '—'}</td><td>{row.stores?.store_name || 'Store'}</td><td>{row.supplied_date || '—'}</td><td>{row.due_date || '—'}</td><td className="right">{money(row.target)}</td><td className="right amount">{money(row.achievement)}</td>{isAdmin && <td><div className="row-actions"><button onClick={() => editInvoice(row)}>Edit</button><button className="danger-action" onClick={() => deleteInvoice(row)}>Delete</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={23}/></div><strong>{search ? 'No matching invoices' : 'No sales invoices recorded yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Add invoice to record your first supply.' : 'Invoices for your assigned stores will appear here.'}</span></div>}
+    </div>
+    <div className="info-note"><CheckCircle2 size={18}/><span><strong>Credit terms are supported.</strong> New invoices default to 21 credit days. If you leave the due date blank, the database calculates it from the supply date. You can enter a different due date for historical invoices.</span></div>
   </div>;
 }
 
