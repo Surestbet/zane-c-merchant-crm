@@ -169,6 +169,7 @@ function StoresManager({ isAdmin, setNotice }) {
   const [form, setForm] = useState(emptyForm);
   const [busy, setBusy] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
 
   async function loadStores() {
     setBusy(true);
@@ -243,37 +244,48 @@ function StoresManager({ isAdmin, setNotice }) {
     }
   }
 
-  async function deleteStore(store) {
-    if (!isAdmin || busy) return;
-    const confirmed = window.confirm('Permanently delete "' + store.store_name + '"? This is only allowed when the store has no linked sales, payments, visits, activities, follow-ups, aliases or representative assignments.');
+  async function deleteStores(targetStores) {
+    if (!isAdmin || busy || !targetStores.length) return;
+    const ids = targetStores.map(store => store.id);
+    const names = targetStores.map(store => store.store_name);
+    const confirmed = window.confirm('PERMANENTLY DELETE ' + targetStores.length + ' store(s): ' + names.slice(0,5).join(', ') + (names.length > 5 ? ', and ' + (names.length - 5) + ' more' : '') + '? This will also permanently delete their invoices, payment records, visits, activities, follow-ups, assignments and aliases. This cannot be undone.');
     if (!confirmed) return;
     setBusy(true);
     setNotice('');
-    const checks = await Promise.all([
-      supabase.from('sales_invoices').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
-      supabase.from('store_followups').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
-      supabase.from('activities').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
-      supabase.from('store_visits').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
-      supabase.from('store_assignments').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
-      supabase.from('store_aliases').select('id', { count: 'exact', head: true }).eq('store_id', store.id)
-    ]);
-    const failed = checks.find(result => result.error);
-    if (failed) {
-      setNotice('Could not check the store history, so it was not deleted: ' + failed.error.message);
+    try {
+      const invoiceResult = await supabase.from('sales_invoices').select('id').in('store_id', ids);
+      if (invoiceResult.error) throw invoiceResult.error;
+      const invoiceIds = (invoiceResult.data || []).map(row => row.id);
+      if (invoiceIds.length) {
+        const paymentDelete = await supabase.from('collections').delete().in('invoice_id', invoiceIds);
+        if (paymentDelete.error) throw paymentDelete.error;
+      }
+      const childTables = ['store_followups','activities','store_visits','store_assignments','store_aliases'];
+      for (const table of childTables) {
+        const result = await supabase.from(table).delete().in('store_id', ids);
+        if (result.error) throw new Error('Could not delete linked ' + table + ': ' + result.error.message);
+      }
+      if (invoiceIds.length) {
+        const invoiceDelete = await supabase.from('sales_invoices').delete().in('id', invoiceIds);
+        if (invoiceDelete.error) throw new Error('Could not delete invoices: ' + invoiceDelete.error.message);
+      }
+      const importUpdate = await supabase.from('import_rows').update({ matched_store_id: null }).in('matched_store_id', ids);
+      if (importUpdate.error) throw new Error('Could not detach import history: ' + importUpdate.error.message);
+      const storeDelete = await supabase.from('stores').delete().in('id', ids);
+      if (storeDelete.error) throw new Error('Could not delete store profiles: ' + storeDelete.error.message);
+      setSelectedIds([]);
+      setNotice('Deleted ' + ids.length + ' store(s) and their linked sales, payments and activity records.');
+      await loadStores();
+    } catch (error) {
+      setNotice('Deletion stopped: ' + (error.message || 'Unknown error') + '. Some earlier linked records may already have been deleted. Please refresh and check before trying again.');
+      await loadStores();
+    } finally {
       setBusy(false);
-      return;
     }
-    const linked = checks.reduce((sum, result) => sum + (result.count || 0), 0);
-    if (linked > 0) {
-      setNotice('This store has ' + linked + ' linked record(s). To protect your sales and payment history, it cannot be permanently deleted. You can deactivate it instead.');
-      setBusy(false);
-      return;
-    }
-    const { error } = await supabase.from('stores').delete().eq('id', store.id);
-    if (error) setNotice('Store was not deleted: ' + error.message);
-    else setNotice('Store permanently deleted.');
-    await loadStores();
-    setBusy(false);
+  }
+
+  async function deleteStore(store) {
+    await deleteStores([store]);
   }
 
   const filtered = stores.filter(s => [s.store_name,s.contact_person,s.phone,s.city,s.lga]
@@ -299,9 +311,9 @@ function StoresManager({ isAdmin, setNotice }) {
       <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save store'}</button></div>
     </form>}
     <div className="panel">
-      <div className="panel-heading"><div><h2>Registered stores</h2><p>Each store is listed once; its invoices will be kept as separate records.</p></div><span className="table-count">{filtered.length} stores</span></div>
+      <div className="panel-heading"><div><h2>Registered stores</h2><p>Select one or more stores to delete them and their linked records.</p></div><div className="store-actions"><span className="table-count">{filtered.length} stores</span>{isAdmin && <button className="danger-btn" disabled={busy || selectedIds.length===0} onClick={() => deleteStores(filtered.filter(store => selectedIds.includes(store.id)))}>Delete selected ({selectedIds.length})</button>}</div></div>
       <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search store, contact, phone or town…"/></div>
-      {busy && stores.length === 0 ? <div className="empty-state">Loading stores…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Store</th><th>Contact</th><th>Phone</th><th>Location</th><th>Status</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(store => <tr key={store.id}><td className="invoice-no">{store.store_name}</td><td>{store.contact_person || '—'}</td><td>{store.phone || '—'}</td><td>{[store.city,store.lga,store.state].filter(Boolean).join(', ') || store.address || '—'}</td><td><span className={store.active ? 'status-active' : 'status-inactive'}>{store.active ? 'Active' : 'Inactive'}</span></td>{isAdmin && <td><div className="row-actions"><button onClick={() => startEdit(store)}>Edit</button><button onClick={() => toggleActive(store)}>{store.active ? 'Deactivate' : 'Reactivate'}</button><button className="danger-btn" disabled={busy} onClick={() => deleteStore(store)}>Delete</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Store size={23}/></div><strong>{search ? 'No matching stores' : 'No stores added yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Add store to register your first supermarket or KAM store.' : 'No stores are assigned to your account yet.'}</span></div>}
+      {busy && stores.length === 0 ? <div className="empty-state">Loading stores…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr>{isAdmin && <th><input type="checkbox" aria-label="Select all visible stores" checked={filtered.length>0 && filtered.every(store => selectedIds.includes(store.id))} onChange={e => setSelectedIds(e.target.checked ? Array.from(new Set([...selectedIds,...filtered.map(store=>store.id)])) : selectedIds.filter(id=>!filtered.some(store=>store.id===id))}/></th>}<th>Store</th><th>Contact</th><th>Phone</th><th>Location</th><th>Status</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(store => <tr key={store.id}>{isAdmin && <td><input type="checkbox" aria-label={'Select '+store.store_name} checked={selectedIds.includes(store.id)} onChange={e => setSelectedIds(e.target.checked ? [...selectedIds,store.id] : selectedIds.filter(id=>id!==store.id))}/></td>}<td className="invoice-no">{store.store_name}</td><td>{store.contact_person || '—'}</td><td>{store.phone || '—'}</td><td>{[store.city,store.lga,store.state].filter(Boolean).join(', ') || store.address || '—'}</td><td><span className={store.active ? 'status-active' : 'status-inactive'}>{store.active ? 'Active' : 'Inactive'}</span></td>{isAdmin && <td><div className="row-actions"><button onClick={() => startEdit(store)}>Edit</button><button onClick={() => toggleActive(store)}>{store.active ? 'Deactivate' : 'Reactivate'}</button><button className="danger-btn" disabled={busy} onClick={() => deleteStore(store)}>Delete</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Store size={23}/></div><strong>{search ? 'No matching stores' : 'No stores added yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Add store to register your first supermarket or KAM store.' : 'No stores are assigned to your account yet.'}</span></div>}
     </div>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Store records are kept separate from sales.</strong> The same supermarket can have many invoices without creating duplicate store profiles.</span></div>
   </div>;
