@@ -100,9 +100,9 @@ export default function ExcelImportManager({ userId, setNotice }) {
   async function importRows() {
     if (!rows.length) return;
     const invalid = rows.filter(r => r.errors.length);
-    if (invalid.length) { setNotice('Please correct the spreadsheet rows with missing store names, dates or invoice amounts before importing.'); return; }
+    if (invalid.length) { const details = invalid.slice(0,8).map(r => 'Row ' + r.rowNumber + ' (' + (r.storeName || 'unnamed store') + '): ' + r.errors.join(', ')).join(' | '); setNotice(invalid.length + ' spreadsheet row(s) need correction. ' + details + (invalid.length > 8 ? ' | Plus ' + (invalid.length - 8) + ' more row(s).' : '')); return; }
     const unmatched = storeGroups.filter(g => !matches[g.key]);
-    if (unmatched.length) { setNotice('Please select or create a store match for every store name before importing.'); return; }
+    if (unmatched.length) { setNotice('Please match these store names first: ' + unmatched.slice(0,12).map(g => g.name).join(', ') + (unmatched.length > 12 ? ' and ' + (unmatched.length - 12) + ' more.' : '')); return; }
     setBusy(true); setNotice('');
     const batch = token();
     try {
@@ -129,7 +129,7 @@ export default function ExcelImportManager({ userId, setNotice }) {
       }));
       const { data: insertedInvoices, error: invoiceError } = await supabase.from('sales_invoices').insert(payload).select('id');
       if (invoiceError) throw invoiceError;
-      const paymentRows = rows.map((r,i) => ({ r, invoiceId: insertedInvoices?.[i]?.id })).filter(x => x.r.collection > 0 && x.invoiceId).map(x => ({ invoice_id:x.invoiceId, amount:x.r.collection, payment_date:x.r.paymentDate, method:'Imported', reference:'Excel import ' + batch, notes:'Collection imported from ' + fileName + ' (row ' + x.r.rowNumber + ')' }));
+      const paymentRows = rows.map((r,i) => ({ r, invoiceId: insertedInvoices?.[i]?.id })).filter(x => x.r.collection > 0 && x.invoiceId).map(x => ({ invoice_id:x.invoiceId, amount:x.r.collection, payment_date:x.r.paymentDate || null, method:'Imported', reference:'Excel import ' + batch, notes:'Collection imported from ' + fileName + ' (row ' + x.r.rowNumber + ')' }));
       if (paymentRows.length) {
         const { error: paymentError } = await supabase.from('collections').insert(paymentRows);
         if (paymentError) throw new Error('Invoices were imported, but some collections could not be saved: ' + paymentError.message);
@@ -163,7 +163,7 @@ export default function ExcelImportManager({ userId, setNotice }) {
       </div>
       <div className="panel"><div className="panel-heading"><div><h2>Import preview</h2><p>Review the first 30 rows before saving.</p></div><button className="secondary-btn" onClick={()=>{setRows([]);setMatches({});}}>Clear preview</button></div>
         <div className="table-scroll"><table><thead><tr><th>Row</th><th>Store</th><th>Supply date</th><th>Target</th><th>Record type</th><th>Achievement</th><th>Collection</th><th>Outstanding</th><th>Due date</th><th>Payment date</th><th>CD</th><th>Validation</th></tr></thead><tbody>{rows.slice(0,30).map(r=><tr key={r.rowNumber}><td>{r.rowNumber}</td><td>{r.storeName || '—'}</td><td>{r.suppliedDate || '—'}</td><td>{r.target.toLocaleString('en-NG')}</td><td>{r.isOpeningBalance ? 'Brought-forward debt' : 'New sale'}</td><td>{r.amount > 0 ? r.amount.toLocaleString('en-NG') : '—'}</td><td>{r.collection > 0 ? r.collection.toLocaleString('en-NG') : '—'}</td><td>{r.isOpeningBalance ? r.outstanding.toLocaleString('en-NG') : Math.max(r.amount-r.collection,0).toLocaleString('en-NG')}</td><td>{r.dueDate || '—'}</td><td>{r.paymentDate || (r.collection > 0 ? 'Enter later' : '—')}</td><td>{r.credit}</td><td>{r.errors.length ? <span className="excel-error">{r.errors.join(', ')}</span> : <span className="excel-valid">Valid</span>}</td></tr>)}</tbody></table></div>
-        <div className="form-footer"><span className="excel-hint">Opening debt is recorded separately from sales. Due dates are preserved. If the spreadsheet has no collection date, the payment is imported without a date for the admin to complete later.</span><button className="primary-small" disabled={busy || validCount!==rows.length || matchedCount!==storeGroups.length} onClick={importRows}>{busy ? 'Importing…' : 'Confirm and import invoices'}</button></div>
+        <div className="form-footer"><span className="excel-hint">Opening debt is recorded separately from sales. Due dates are preserved. If the spreadsheet has no collection date, the payment is imported without a date for the admin to complete later.</span><button className="primary-small" disabled={busy} onClick={importRows}>{busy ? 'Importing…' : 'Confirm and import invoices'}</button></div>
       </div>
     </>}
     <div className="info-note"><AlertCircle size={18}/><span>Excel imports create one invoice per spreadsheet row. Rows with Achievement figures become new sales. Rows with blank Achievement but Outstanding or Collection figures become brought-forward balances, with the original Due Date preserved and no invented Supply Date. Collection Date / Payment Date is optional during import. Payments without a date are flagged for admin completion later. Opening balances are kept separate from new sales. Blank CD defaults to 21 days.</span></div>
