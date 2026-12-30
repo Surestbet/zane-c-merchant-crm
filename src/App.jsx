@@ -243,6 +243,39 @@ function StoresManager({ isAdmin, setNotice }) {
     }
   }
 
+  async function deleteStore(store) {
+    if (!isAdmin || busy) return;
+    const confirmed = window.confirm('Permanently delete "' + store.store_name + '"? This is only allowed when the store has no linked sales, payments, visits, activities, follow-ups, aliases or representative assignments.');
+    if (!confirmed) return;
+    setBusy(true);
+    setNotice('');
+    const checks = await Promise.all([
+      supabase.from('sales_invoices').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+      supabase.from('store_followups').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+      supabase.from('activities').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+      supabase.from('store_visits').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+      supabase.from('store_assignments').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+      supabase.from('store_aliases').select('id', { count: 'exact', head: true }).eq('store_id', store.id)
+    ]);
+    const failed = checks.find(result => result.error);
+    if (failed) {
+      setNotice('Could not check the store history, so it was not deleted: ' + failed.error.message);
+      setBusy(false);
+      return;
+    }
+    const linked = checks.reduce((sum, result) => sum + (result.count || 0), 0);
+    if (linked > 0) {
+      setNotice('This store has ' + linked + ' linked record(s). To protect your sales and payment history, it cannot be permanently deleted. You can deactivate it instead.');
+      setBusy(false);
+      return;
+    }
+    const { error } = await supabase.from('stores').delete().eq('id', store.id);
+    if (error) setNotice('Store was not deleted: ' + error.message);
+    else setNotice('Store permanently deleted.');
+    await loadStores();
+    setBusy(false);
+  }
+
   const filtered = stores.filter(s => [s.store_name,s.contact_person,s.phone,s.city,s.lga]
     .some(v => String(v || '').toLowerCase().includes(search.toLowerCase())));
 
@@ -268,7 +301,7 @@ function StoresManager({ isAdmin, setNotice }) {
     <div className="panel">
       <div className="panel-heading"><div><h2>Registered stores</h2><p>Each store is listed once; its invoices will be kept as separate records.</p></div><span className="table-count">{filtered.length} stores</span></div>
       <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search store, contact, phone or town…"/></div>
-      {busy && stores.length === 0 ? <div className="empty-state">Loading stores…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Store</th><th>Contact</th><th>Phone</th><th>Location</th><th>Status</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(store => <tr key={store.id}><td className="invoice-no">{store.store_name}</td><td>{store.contact_person || '—'}</td><td>{store.phone || '—'}</td><td>{[store.city,store.lga,store.state].filter(Boolean).join(', ') || store.address || '—'}</td><td><span className={store.active ? 'status-active' : 'status-inactive'}>{store.active ? 'Active' : 'Inactive'}</span></td>{isAdmin && <td><div className="row-actions"><button onClick={() => startEdit(store)}>Edit</button><button onClick={() => toggleActive(store)}>{store.active ? 'Deactivate' : 'Reactivate'}</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Store size={23}/></div><strong>{search ? 'No matching stores' : 'No stores added yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Add store to register your first supermarket or KAM store.' : 'No stores are assigned to your account yet.'}</span></div>}
+      {busy && stores.length === 0 ? <div className="empty-state">Loading stores…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Store</th><th>Contact</th><th>Phone</th><th>Location</th><th>Status</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(store => <tr key={store.id}><td className="invoice-no">{store.store_name}</td><td>{store.contact_person || '—'}</td><td>{store.phone || '—'}</td><td>{[store.city,store.lga,store.state].filter(Boolean).join(', ') || store.address || '—'}</td><td><span className={store.active ? 'status-active' : 'status-inactive'}>{store.active ? 'Active' : 'Inactive'}</span></td>{isAdmin && <td><div className="row-actions"><button onClick={() => startEdit(store)}>Edit</button><button onClick={() => toggleActive(store)}>{store.active ? 'Deactivate' : 'Reactivate'}</button><button className="danger-btn" disabled={busy} onClick={() => deleteStore(store)}>Delete</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Store size={23}/></div><strong>{search ? 'No matching stores' : 'No stores added yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Add store to register your first supermarket or KAM store.' : 'No stores are assigned to your account yet.'}</span></div>}
     </div>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Store records are kept separate from sales.</strong> The same supermarket can have many invoices without creating duplicate store profiles.</span></div>
   </div>;
