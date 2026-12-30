@@ -395,8 +395,17 @@ function CollectionsManager({ isAdmin, setNotice }) {
         .order('payment_date', { ascending: false }),
       supabase.from('stores').select('id,store_name').order('store_name')
     ]);
-    if (paymentResult.error || storeResult.error) {
-      setNotice([paymentResult.error, storeResult.error].filter(Boolean).map(e => e.message).join(' · '));
+    // Load stores independently so a payment-history error cannot hide the dropdown.
+    if (storeResult.error) {
+      setStores([]);
+      setNotice('Could not load registered stores: ' + storeResult.error.message);
+    } else {
+      setStores(storeResult.data || []);
+    }
+
+    if (paymentResult.error) {
+      setRows([]);
+      setNotice('Payment history could not be loaded: ' + paymentResult.error.message);
     } else {
       const grouped = new Map();
       for (const payment of (paymentResult.data || [])) {
@@ -412,7 +421,6 @@ function CollectionsManager({ isAdmin, setNotice }) {
         group.allocation_ids.push(payment.id);
       }
       setRows(Array.from(grouped.values()).sort((a,b) => String(b.payment_date || '').localeCompare(String(a.payment_date || ''))));
-      setStores(storeResult.data || []);
     }
     setBusy(false);
   }
