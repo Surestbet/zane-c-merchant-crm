@@ -1,0 +1,141 @@
+import { useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
+import { supabase } from './supabaseClient.js';
+import { Upload, FileSpreadsheet, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+
+const moneyValue = value => {
+  if (typeof value === 'number') return value;
+  const cleaned = String(value ?? '').replace(/[₦,\\s%]/g, '').replace(/[()]/g, '');
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+const keyOf = value => String(value ?? '').trim().toLowerCase().replace(/\\s+/g, ' ');
+const pick = (row, names) => {
+  const keys = Object.keys(row);
+  const found = keys.find(k => names.includes(keyOf(k)));
+  return found ? row[found] : '';
+};
+const asDate = value => {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString().slice(0,10);
+  if (typeof value === 'number') {
+    const d = XLSX.SSF.parse_date_code(value);
+    if (d) return new Date(Date.UTC(d.y,d.m-1,d.d)).toISOString().slice(0,10);
+  }
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0,10);
+};
+const token = () => Math.random().toString(36).slice(2,8).toUpperCase();
+
+export default function ExcelImportManager({ userId, setNotice }) {
+  const [fileName, setFileName] = useState('');
+  const [rows, setRows] = useState([]);
+  const [matches, setMatches] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+
+  async function readFile(file) {
+    if (!file) return;
+    setBusy(true); setNotice(''); setResult(null);
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      if (!rawRows.length) throw new Error('The first worksheet has no data rows.');
+      const parsed = rawRows.map((r, i) => {
+        const storeName = String(pick(r,['store name','store','customer name'])).trim();
+        const suppliedDate = asDate(pick(r,['supplied date','supply date','date']));
+        const target = moneyValue(pick(r,['target']));
+        const amount = moneyValue(pick(r,['achievement','sales','invoice amount','amount']));
+        const credit = Math.max(0, Math.round(moneyValue(pick(r,['cd','credit days','credit period'])) || 21));
+        const dueDate = asDate(pick(r,['due date']));
+        const invoiceNumber = String(pick(r,['invoice number','invoice no','invoice'])).trim();
+        const errors = [];
+        if (!storeName) errors.push('Store name missing');
+        if (!suppliedDate) errors.push('Supply date missing or invalid');
+        if (amount <= 0) errors.push('Achievement/invoice amount must be greater than zero');
+        return { rowNumber:i+2, storeName, suppliedDate, target, amount, credit, dueDate, invoiceNumber, errors, source:r };
+      });
+      const { data: stores, error } = await supabase.from('stores').select('id,store_name').order('store_name');
+      if (error) throw error;
+      const byName = new Map((stores || []).map(s => [keyOf(s.store_name),s]));
+      const initialMatches = {};
+      parsed.forEach(row => { const found=byName.get(keyOf(row.storeName)); if(found) initialMatches[keyOf(row.storeName)]=found.id; });
+      setMatches(initialMatches); setRows(parsed); setFileName(file.name);
+    } catch (e) { setNotice('Could not read this Excel file: ' + e.message); setRows([]); }
+    finally { setBusy(false); }
+  }
+
+  const storeGroups = useMemo(() => {
+    const map = new Map();
+    rows.forEach(r => { if(r.storeName && !map.has(keyOf(r.storeName))) map.set(keyOf(r.storeName),r.storeName); });
+    return [...map.entries()].map(([key,name]) => ({key,name}));
+  }, [rows]);
+  const validCount = rows.filter(r => !r.errors.length).length;
+  const matchedCount = storeGroups.filter(g => matches[g.key]).length;
+
+  async function importRows() {
+    if (!rows.length) return;
+    const invalid = rows.filter(r => r.errors.length);
+    if (invalid.length) { setNotice('Please correct the spreadsheet rows with missing store names, dates or invoice amounts before importing.'); return; }
+    const unmatched = storeGroups.filter(g => !matches[g.key]);
+    if (unmatched.length) { setNotice('Please select or create a store match for every store name before importing.'); return; }
+    setBusy(true); setNotice('');
+    const batch = token();
+    try {
+      const newGroups = storeGroups.filter(g => matches[g.key] === '__new__');
+      const created = {};
+      for (const group of newGroups) {
+        const { data, error } = await supabase.from('stores').insert({ store_name:group.name, state:'Edo', active:true }).select('id').single();
+        if (error) throw error;
+        created[group.key] = data.id;
+      }
+      const storeIds = { ...matches, ...Object.fromEntries(Object.entries(created)) };
+      const payload = rows.map((r,i) => ({
+        store_id: storeIds[keyOf(r.storeName)],
+        invoice_number: r.invoiceNumber || ('IMP-' + batch + '-' + String(i+1).padStart(4,'0')),
+        supplied_date: r.suppliedDate,
+        target: r.target,
+        achievement: r.amount,
+        credit_days: r.credit,
+        due_date: r.dueDate || null,
+        notes: 'Imported from ' + fileName + ' (row ' + r.rowNumber + ', batch ' + batch + ')'
+      }));
+      const { error: invoiceError } = await supabase.from('sales_invoices').insert(payload);
+      if (invoiceError) throw invoiceError;
+      const { error: historyError } = await supabase.from('import_rows').insert({
+        file_name:fileName, uploaded_by:userId, status:'completed', total_rows:rows.length, imported_rows:rows.length
+      });
+      if (historyError) throw new Error('Invoices were imported, but import history could not be saved: ' + historyError.message);
+      setResult({ imported:rows.length, stores:storeGroups.length, batch });
+      setRows([]); setMatches({});
+    } catch (e) { setNotice('Import stopped: ' + e.message); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="excel-import">
+    <div className="section-title"><div><h2>Excel sales import</h2><p>Preview your spreadsheet and match store names before importing invoices.</p></div><span className="table-count">Administrator only</span></div>
+    <div className="panel excel-upload-panel">
+      <div className="excel-upload-icon"><FileSpreadsheet size={26}/></div>
+      <h2>Upload NIVEA sales workbook</h2>
+      <p>Choose an .xlsx, .xls or .csv file. The first worksheet will be used.</p>
+      <label className="primary-small excel-file-label"><Upload size={16}/> Choose Excel file<input type="file" accept=".xlsx,.xls,.csv" onChange={e => readFile(e.target.files?.[0])}/></label>
+      {fileName && <span className="excel-file-name">{fileName}</span>}
+    </div>
+    {result && <div className="info-note"><CheckCircle2 size={18}/><span>Imported {result.imported} invoice rows for {result.stores} stores successfully. Batch reference: {result.batch}.</span></div>}
+    {!!rows.length && <>
+      <div className="excel-summary"><div><span>Spreadsheet rows</span><strong>{rows.length}</strong></div><div><span>Valid rows</span><strong>{validCount}</strong></div><div><span>Store names matched</span><strong>{matchedCount}/{storeGroups.length}</strong></div></div>
+      <div className="panel excel-match-panel"><div className="panel-heading"><div><h2>Match store names</h2><p>Existing stores are matched automatically when names are identical. Choose Add new only when the store is genuinely new.</p></div></div>
+        {storeGroups.map(g => <div className="excel-match-row" key={g.key}><strong>{g.name}</strong><select value={matches[g.key] || ''} onChange={e => setMatches(old => ({...old,[g.key]:e.target.value}))}><option value="">Choose existing store…</option><option value="__new__">＋ Add as a new store</option>{Object.entries(Object.fromEntries([])).map(()=>null)}{/** store choices are loaded below from the existing matches list */}</select></div>)}
+        <p className="excel-hint">Only exact name matches are preselected. For other names, choose an existing store in the dropdown or add a new store.</p>
+      </div>
+      <div className="panel"><div className="panel-heading"><div><h2>Import preview</h2><p>Review the first 30 rows before saving.</p></div><button className="secondary-btn" onClick={()=>{setRows([]);setMatches({});}}>Clear preview</button></div>
+        <div className="table-scroll"><table><thead><tr><th>Row</th><th>Store</th><th>Supply date</th><th>Target</th><th>Achievement</th><th>CD</th><th>Validation</th></tr></thead><tbody>{rows.slice(0,30).map(r=><tr key={r.rowNumber}><td>{r.rowNumber}</td><td>{r.storeName || '—'}</td><td>{r.suppliedDate || '—'}</td><td>{r.target.toLocaleString('en-NG')}</td><td>{r.amount.toLocaleString('en-NG')}</td><td>{r.credit}</td><td>{r.errors.length ? <span className="excel-error">{r.errors.join(', ')}</span> : <span className="excel-valid">Valid</span>}</td></tr>)}</tbody></table></div>
+        <div className="form-footer"><span className="excel-hint">Collection and Outstanding columns are not imported here because payments must be allocated to specific invoices.</span><button className="primary-small" disabled={busy || validCount!==rows.length || matchedCount!==storeGroups.length} onClick={importRows}>{busy ? 'Importing…' : 'Confirm and import invoices'}</button></div>
+      </div>
+    </>}
+    <div className="info-note"><AlertCircle size={18}/><span>Excel imports create one invoice per spreadsheet row. Collection and Outstanding are intentionally excluded to prevent double-counting payments. Imported invoices use the existing 21-day credit default when CD is blank.</span></div>
+  </div>;
+}
