@@ -134,7 +134,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' && isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' && isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -1389,6 +1389,132 @@ function FollowUpCentre({ isAdmin, setNotice }) {
       })}</div> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={23}/></div><strong>{busy ? 'Loading follow-ups…' : 'No follow-up tasks found'}</strong><span>Schedule a payment, order or relationship follow-up to get started.</span></div>}
     </div>
     <div className="rep-dashboard-note"><CheckCircle2 size={17}/><span>Payment reminders use the live outstanding balance from invoice records. WhatsApp opens a prepared message for you to review before sending.</span></div>
+  </div>;
+}
+
+
+function TeamChat({ userId, profile, setNotice }) {
+  const [messages, setMessages] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [draft, setDraft] = useState('');
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [loadingChat, setLoadingChat] = useState(true);
+  const bottomRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  async function loadChat() {
+    const [messageResult, memberResult] = await Promise.all([
+      supabase.from('team_messages')
+        .select('id,sender_id,message,created_at,attachment_path,attachment_name,attachment_type')
+        .order('created_at', { ascending: true })
+        .limit(300),
+      supabase.from('team_chat_members')
+        .select('id,full_name,avatar_url,role')
+        .order('full_name', { ascending: true })
+    ]);
+    const errors = [messageResult.error, memberResult.error].filter(Boolean);
+    if (errors.length) setNotice(errors.map(error => error.message).join(' · '));
+    else {
+      setMessages(messageResult.data || []);
+      setMembers(memberResult.data || []);
+    }
+    setLoadingChat(false);
+  }
+
+  useEffect(() => {
+    loadChat();
+    const channel = supabase.channel('zane-team-chat')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'team_messages' }, () => loadChat())
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, []);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length]);
+
+  async function sendMessage(event) {
+    event.preventDefault();
+    const text = draft.trim();
+    if ((!text && !file) || busy) return;
+    setBusy(true);
+    setNotice('');
+    let attachment = {};
+    if (file) {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'attachment';
+      const path = userId + '/' + Date.now() + '-' + safeName;
+      const { error: uploadError } = await supabase.storage.from('team-chat-files')
+        .upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' });
+      if (uploadError) {
+        setNotice('Attachment upload failed: ' + uploadError.message);
+        setBusy(false);
+        return;
+      }
+      attachment = { attachment_path: path, attachment_name: file.name, attachment_type: file.type || null };
+    }
+    const { error } = await supabase.from('team_messages').insert({
+      sender_id: userId,
+      message: text || (file ? file.name : ''),
+      ...attachment
+    });
+    if (error) setNotice('Message could not be sent: ' + error.message);
+    else {
+      setDraft('');
+      setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      await loadChat();
+    }
+    setBusy(false);
+  }
+
+  async function openAttachment(message) {
+    if (!message.attachment_path) return;
+    const { data, error } = await supabase.storage.from('team-chat-files')
+      .createSignedUrl(message.attachment_path, 60);
+    if (error) setNotice('Could not open attachment: ' + error.message);
+    else if (data?.signedUrl) window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  const memberById = Object.fromEntries(members.map(member => [member.id, member]));
+  const formatTime = value => new Intl.DateTimeFormat('en-NG', {
+    timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short'
+  }).format(new Date(value));
+
+  return <div className="panel" style={{ padding: 0, overflow: 'hidden' }}>
+    <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border, #e5e7eb)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+      <div><h2 style={{ margin: 0 }}>Team conversation</h2><p style={{ margin: '5px 0 0', color: 'var(--muted, #64748b)', fontSize: 13 }}>Internal messages shared with active CRM team members.</p></div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span style={{ fontSize: 12, color: 'var(--muted, #64748b)' }}>{members.length} active team members</span><button type="button" className="secondary-btn" onClick={loadChat}>Refresh</button></div>
+    </div>
+    <div style={{ padding: '14px 18px', background: 'var(--surface-soft, #f8fafc)', borderBottom: '1px solid var(--border, #e5e7eb)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      {members.map(member => <span key={member.id} title={member.role === 'admin' ? 'Administrator' : 'Sales representative'} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid var(--border, #e2e8f0)', background: 'var(--surface, #fff)', borderRadius: 20, padding: '5px 9px', fontSize: 12 }}>
+        <span style={{ width: 23, height: 23, borderRadius: '50%', display: 'grid', placeItems: 'center', overflow: 'hidden', background: '#e2e8f0', color: '#334155', fontWeight: 700 }}>{member.avatar_url ? <img src={member.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }}/> : (member.full_name || 'U').slice(0,1).toUpperCase()}</span>
+        {member.full_name || 'Team member'}{member.id === userId ? ' (You)' : ''}
+      </span>)}
+    </div>
+    <div aria-live="polite" style={{ height: 'min(58vh, 560px)', minHeight: 280, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: 12, background: 'var(--surface-soft, #f8fafc)' }}>
+      {loadingChat ? <div className="empty-state">Loading team messages…</div> : messages.length ? messages.map(message => {
+        const mine = message.sender_id === userId;
+        const sender = memberById[message.sender_id];
+        return <div key={message.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', width: 'fit-content', maxWidth: 'min(88%, 620px)', background: mine ? 'var(--primary, #173b63)' : 'var(--surface, #fff)', color: mine ? '#fff' : 'var(--text, #172033)', border: mine ? 'none' : '1px solid var(--border, #e2e8f0)', borderRadius: mine ? '16px 16px 4px 16px' : '16px 16px 16px 4px', padding: '10px 13px', boxShadow: '0 1px 2px rgba(15,23,42,.05)' }}>
+          <div style={{ fontSize: 11, fontWeight: 700, opacity: .8, marginBottom: 5 }}>{mine ? 'You' : sender?.full_name || 'Team member'}</div>
+          {message.message && <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 14, lineHeight: 1.5 }}>{message.message}</div>}
+          {message.attachment_path && <button type="button" onClick={() => openAttachment(message)} style={{ marginTop: 7, display: 'flex', alignItems: 'center', gap: 7, border: '1px solid currentColor', borderRadius: 8, padding: '7px 9px', color: 'inherit', background: 'transparent', cursor: 'pointer', textAlign: 'left' }}><FileText size={16}/><span style={{ fontSize: 12 }}>{message.attachment_name || 'Open attachment'}</span></button>}
+          <div style={{ fontSize: 10, opacity: .65, textAlign: 'right', marginTop: 6 }}>{formatTime(message.created_at)}</div>
+        </div>;
+      }) : <div className="empty-state"><div className="empty-icon"><MessageCircle size={23}/></div><strong>No messages yet</strong><span>Send the first message to start the team conversation.</span></div>}
+      <div ref={bottomRef}/>
+    </div>
+    <form onSubmit={sendMessage} style={{ padding: 14, borderTop: '1px solid var(--border, #e5e7eb)', display: 'flex', alignItems: 'flex-end', gap: 9 }}>
+      <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain" style={{ display: 'none' }} onChange={event => setFile(event.target.files?.[0] || null)}/>
+      <button type="button" className="secondary-btn" title="Attach image or file" onClick={() => fileInputRef.current?.click()} disabled={busy}><Plus size={17}/></button>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {file && <div style={{ fontSize: 12, marginBottom: 5, color: 'var(--muted, #64748b)' }}>Attached: {file.name} <button type="button" onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} style={{ border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>Remove</button></div>}
+        <textarea value={draft} onChange={event => setDraft(event.target.value)} rows={2} placeholder="Write a message to the team…" style={{ width: '100%', resize: 'vertical', border: '1px solid var(--border, #cbd5e1)', borderRadius: 10, padding: '10px 12px', font: 'inherit', background: 'var(--surface, #fff)', color: 'var(--text, #172033)', boxSizing: 'border-box' }}/>
+      </div>
+      <button type="submit" className="primary-small" disabled={busy || (!draft.trim() && !file)}>{busy ? 'Sending…' : 'Send'}</button>
+    </form>
+    <div style={{ padding: '0 16px 12px', fontSize: 11, color: 'var(--muted, #64748b)' }}>Messages are visible to signed-in team members. Attachments are private to the CRM team (maximum 10 MB).</div>
   </div>;
 }
 
