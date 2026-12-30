@@ -176,11 +176,10 @@ function StoresManager({ isAdmin, setNotice }) {
 
   async function saveStore(e) {
     e.preventDefault();
-    if (!isAdmin) return;
+    if (!isAdmin && editingId) return;
     setBusy(true);
     setNotice('');
     const payload = {
-      ...form,
       store_name: form.store_name.trim(),
       contact_person: form.contact_person.trim() || null,
       phone: form.phone.trim() || null,
@@ -188,11 +187,13 @@ function StoresManager({ isAdmin, setNotice }) {
       address: form.address.trim() || null,
       city: form.city.trim() || null,
       lga: form.lga.trim() || null,
-      state: form.state.trim() || null
+      state: form.state.trim() || 'Edo'
     };
     const result = editingId
-      ? await supabase.from('stores').update(payload).eq('id', editingId)
-      : await supabase.from('stores').insert(payload);
+      ? await supabase.from('stores').update({ ...payload, active: form.active }).eq('id', editingId)
+      : isAdmin
+        ? await supabase.from('stores').insert({ ...payload, active: true })
+        : await supabase.rpc('register_store_for_representative', { p_store: payload });
     if (result.error) {
       setNotice(result.error.message);
       setBusy(false);
@@ -202,7 +203,7 @@ function StoresManager({ isAdmin, setNotice }) {
     setEditingId(null);
     setForm(emptyForm);
     await loadStores();
-    setNotice(editingId ? 'Store details updated.' : 'New store added.');
+    setNotice(editingId ? 'Store details updated.' : isAdmin ? 'New store added.' : 'Store registered and assigned to your account.');
   }
 
   async function toggleActive(store) {
@@ -220,10 +221,10 @@ function StoresManager({ isAdmin, setNotice }) {
 
   return <div className="stores-workspace">
     <div className="section-title">
-      <div><h2>Store directory</h2><p>{isAdmin ? 'Add and maintain your supermarket and KAM store records.' : 'Stores assigned to your sales account.'}</p></div>
-      <div className="store-actions"><button className="secondary-btn" onClick={loadStores}>Refresh</button>{isAdmin && <button className="primary-small" onClick={startNew}><Plus size={15}/> Add store</button>}</div>
+      <div><h2>Store directory</h2><p>{isAdmin ? 'Add and maintain your supermarket and KAM store records.' : 'Register new stores and manage the stores assigned to your sales account.'}</p></div>
+      <div className="store-actions"><button className="secondary-btn" onClick={loadStores}>Refresh</button><button className="primary-small" onClick={startNew}><Plus size={15}/> Add store</button></div>
     </div>
-    {showForm && isAdmin && <form className="panel store-form" onSubmit={saveStore}>
+    {showForm && <form className="panel store-form" onSubmit={saveStore}>
       <div className="panel-heading"><div><h2>{editingId ? 'Edit store details' : 'Add a new store'}</h2><p>Enter the supermarket or KAM store information.</p></div><button type="button" className="icon-btn" onClick={() => setShowForm(false)}><X size={18}/></button></div>
       <div className="store-form-grid">
         <label>Store name *<input required value={form.store_name} onChange={e => setForm({...form,store_name:e.target.value})} placeholder="e.g. ABC Supermarket"/></label>
