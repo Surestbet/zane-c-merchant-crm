@@ -1035,6 +1035,8 @@ function FollowUpCentre({ isAdmin, setNotice }) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('pending');
   const [busy, setBusy] = useState(false);
+  const [editingOutcomeId, setEditingOutcomeId] = useState(null);
+  const [outcomeForm, setOutcomeForm] = useState({ call_result: 'answered', customer_response: '', commitment: '', next_follow_up_date: '' });
   const [form, setForm] = useState({
     store_id: '', follow_up_type: 'payment',
     due_date: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }),
@@ -1045,7 +1047,7 @@ function FollowUpCentre({ isAdmin, setNotice }) {
     setBusy(true);
     const [storeResult, followupResult, reportResult] = await Promise.all([
       supabase.from('stores').select('id,store_name,phone,contact_person,city,lga').eq('active', true).order('store_name'),
-      supabase.from('store_followups').select('id,store_id,follow_up_type,due_date,status,notes,outcome,created_by,completed_at,created_at,stores(store_name,phone,city)').order('due_date', { ascending: true }),
+      supabase.from('store_followups').select('id,store_id,follow_up_type,due_date,status,notes,outcome,call_result,customer_response,commitment,next_follow_up_date,created_by,completed_at,created_at,stores(store_name,phone,city)').order('due_date', { ascending: true }),
       supabase.from('invoice_financial_report').select('store_id,outstanding,overdue_amount')
     ]);
     const errors = [storeResult.error, followupResult.error, reportResult.error].filter(Boolean);
@@ -1095,6 +1097,20 @@ function FollowUpCentre({ isAdmin, setNotice }) {
     const { error } = await supabase.from('store_followups').update(payload).eq('id', item.id);
     if (error) setNotice(error.message);
     else { setNotice(status === 'completed' ? 'Follow-up marked completed.' : 'Follow-up reopened.'); await loadFollowups(); }
+    setBusy(false);
+  }
+
+  function openOutcomeEditor(item) {
+    setEditingOutcomeId(item.id);
+    setOutcomeForm({ call_result: item.call_result || 'answered', customer_response: item.customer_response || '', commitment: item.commitment || '', next_follow_up_date: item.next_follow_up_date || '' });
+  }
+
+  async function saveCallOutcome(item) {
+    setBusy(true);
+    const payload = { call_result: outcomeForm.call_result || null, customer_response: outcomeForm.customer_response.trim() || null, commitment: outcomeForm.commitment.trim() || null, next_follow_up_date: outcomeForm.next_follow_up_date || null, outcome: outcomeForm.customer_response.trim() || null };
+    const { error } = await supabase.from('store_followups').update(payload).eq('id', item.id);
+    if (error) setNotice(error.message);
+    else { setNotice('Call outcome saved successfully.'); setEditingOutcomeId(null); await loadFollowups(); }
     setBusy(false);
   }
 
@@ -1164,8 +1180,16 @@ function FollowUpCentre({ isAdmin, setNotice }) {
           <div className="followup-card-main"><div className="followup-task-icon"><ClipboardList size={18}/></div><div className="followup-task-info"><strong>{store.store_name || 'Store'}</strong><span>{({ payment: 'Payment reminder', order: 'Order follow-up', relationship: 'Relationship check', visit: 'Store visit', other: 'Other' })[item.follow_up_type] || item.follow_up_type}</span></div><span className={'followup-status ' + (item.status === 'completed' ? 'done' : late ? 'late' : 'waiting')}>{item.status === 'completed' ? 'Completed' : late ? 'Past due' : item.status}</span></div>
           <div className="followup-card-meta"><span><CalendarDays size={13}/> Due {item.due_date}</span>{store.city && <span>{store.city}</span>}</div>
           {item.notes && <p className="followup-notes">{item.notes}</p>}
+          {(item.call_result || item.customer_response || item.commitment || item.next_follow_up_date) && <div className="followup-outcome-summary"><strong>Last call record</strong>{item.call_result && <span>Call: {({ answered: 'Answered', no_answer: 'No answer', busy: 'Busy', switched_off: 'Switched off' })[item.call_result] || item.call_result}</span>}{item.customer_response && <p>{item.customer_response}</p>}{item.commitment && <span>Commitment: {item.commitment}</span>}{item.next_follow_up_date && <span>Next follow-up: {item.next_follow_up_date}</span>}</div>}
+          {editingOutcomeId === item.id && <div className="followup-outcome-editor">
+            <label>Call result<select value={outcomeForm.call_result} onChange={e => setOutcomeForm({ ...outcomeForm, call_result: e.target.value })}><option value="answered">Answered</option><option value="no_answer">No answer</option><option value="busy">Busy</option><option value="switched_off">Switched off</option></select></label>
+            <label>Customer response<textarea rows="2" value={outcomeForm.customer_response} onChange={e => setOutcomeForm({ ...outcomeForm, customer_response: e.target.value })} placeholder="What did the customer say?"/></label>
+            <label>Payment or order commitment<textarea rows="2" value={outcomeForm.commitment} onChange={e => setOutcomeForm({ ...outcomeForm, commitment: e.target.value })} placeholder="e.g. ₦200,000 payment on Friday or next order next week"/></label>
+            <label>Next follow-up date<input type="date" value={outcomeForm.next_follow_up_date} onChange={e => setOutcomeForm({ ...outcomeForm, next_follow_up_date: e.target.value })}/></label>
+            <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setEditingOutcomeId(null)}>Cancel</button><button type="button" className="primary-small" disabled={busy} onClick={() => saveCallOutcome(item)}>{busy ? 'Saving…' : 'Save call record'}</button></div>
+          </div>}
           {item.follow_up_type === 'payment' && <div className="followup-balance"><span>Outstanding balance</span><strong>{money(balance.outstanding)}</strong>{balance.overdue > 0 && <small>{money(balance.overdue)} overdue</small>}</div>}
-          <div className="followup-actions">{item.status === 'pending' ? <button className="primary-small" disabled={busy} onClick={() => updateFollowup(item, 'completed')}><CheckCircle2 size={14}/> Mark complete</button> : item.status === 'completed' ? <button className="secondary-btn" disabled={busy} onClick={() => updateFollowup(item, 'pending')}>Reopen</button> : null}{call && <a className="followup-call" href={call}><PhoneCall size={14}/> Call store</a>}{wa && <a className="followup-whatsapp" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14}/> WhatsApp</a>}</div>
+          <div className="followup-actions"><button className="secondary-btn" disabled={busy} onClick={() => editingOutcomeId === item.id ? setEditingOutcomeId(null) : openOutcomeEditor(item)}>{editingOutcomeId === item.id ? 'Close call record' : item.call_result || item.customer_response || item.commitment ? 'Edit call record' : 'Record call outcome'}</button>{item.status === 'pending' ? <button className="primary-small" disabled={busy} onClick={() => updateFollowup(item, 'completed')}><CheckCircle2 size={14}/> Mark complete</button> : item.status === 'completed' ? <button className="secondary-btn" disabled={busy} onClick={() => updateFollowup(item, 'pending')}>Reopen</button> : null}{call && <a className="followup-call" href={call}><PhoneCall size={14}/> Call store</a>}{wa && <a className="followup-whatsapp" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14}/> WhatsApp</a>}</div>
         </article>;
       })}</div> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={23}/></div><strong>{busy ? 'Loading follow-ups…' : 'No follow-up tasks found'}</strong><span>Schedule a payment, order or relationship follow-up to get started.</span></div>}
     </div>
