@@ -9,7 +9,7 @@ import {
 
 const navItems = [
   ['Overview', LayoutDashboard], ['Stores', Store], ['Sales & Invoices', ClipboardList],
-  ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Representatives', Users], ['Representative Performance', Activity], ['Activities', Activity],
+  ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Representatives', Users], ['Representative Performance', Activity], ['Representative Activity & Visits', ClipboardList], ['Activities', Activity],
   ['Team Chat', MessageCircle], ['Settings', Settings]
 ];
 
@@ -119,7 +119,7 @@ export default function App() {
       <aside className={mobileMenu ? 'sidebar open' : 'sidebar'}>
         <div className="brand"><div className="brand-mark">Z</div><div><strong>ZANE C</strong><span>MERCHANT ENTERPRISE</span></div><button className="close-menu" onClick={() => setMobileMenu(false)}><X size={20}/></button></div>
         <div className="workspace-label">WORKSPACE</div>
-        <nav>{navItems.filter(([label]) => isAdmin || !['Representatives','Settings'].includes(label)).map(([label, Icon]) => <button key={label} className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(label); setMobileMenu(false); }}><Icon size={18}/><span>{label}</span></button>)}</nav>
+        <nav>{navItems.filter(([label]) => isAdmin || !['Representatives','Settings','Representative Activity & Visits'].includes(label)).map(([label, Icon]) => <button key={label} className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(label); setMobileMenu(false); }}><Icon size={18}/><span>{label}</span></button>)}</nav>
         <div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{profile.full_name || profile.email}</strong><span>{isAdmin ? 'Administrator' : 'Sales representative'}</span></div><button title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
       </aside>
       {mobileMenu && <button className="scrim" onClick={() => setMobileMenu(false)} aria-label="Close menu"/>}
@@ -133,7 +133,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' && isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' && isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -1026,6 +1026,142 @@ function RepresentativesManager({ setNotice }) {
     </div>
   </div>;
 }
+
+
+function RepresentativeActivityReport({ setNotice }) {
+  const [reps, setReps] = useState([]);
+  const [stores, setStores] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [visits, setVisits] = useState([]);
+  const [followups, setFollowups] = useState([]);
+  const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function loadReport() {
+    setBusy(true);
+    setNotice('');
+    const [repResult, storeResult, activityResult, visitResult, followupResult] = await Promise.all([
+      supabase.from('profiles').select('id,full_name,email,phone,active').eq('role', 'representative').order('full_name'),
+      supabase.from('stores').select('id,store_name,city,lga,state').order('store_name'),
+      supabase.from('activities').select('id,store_id,representative_id,activity_type,message,outcome,next_follow_up,created_at').order('created_at', { ascending: false }),
+      supabase.from('store_visits').select('id,store_id,representative_id,latitude,longitude,visit_time,notes,outcome').order('visit_time', { ascending: false }),
+      supabase.from('store_followups').select('id,store_id,follow_up_type,due_date,status,notes,outcome,call_result,customer_response,commitment,next_follow_up_date,created_by,completed_at,created_at,updated_at').order('created_at', { ascending: false })
+    ]);
+    const errors = [repResult.error, storeResult.error, activityResult.error, visitResult.error, followupResult.error].filter(Boolean);
+    if (errors.length) {
+      setNotice(errors.map(error => error.message).join(' · '));
+      setBusy(false);
+      return;
+    }
+    setReps(repResult.data || []);
+    setStores(storeResult.data || []);
+    setActivities(activityResult.data || []);
+    setVisits(visitResult.data || []);
+    setFollowups(followupResult.data || []);
+    setBusy(false);
+  }
+
+  useEffect(() => { loadReport(); }, []);
+
+  const report = useMemo(() => {
+    const storeMap = new Map(stores.map(store => [store.id, store]));
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+    return reps.map(rep => {
+      const repActivities = activities.filter(row => row.representative_id === rep.id).map(row => ({ ...row, store: storeMap.get(row.store_id) }));
+      const repVisits = visits.filter(row => row.representative_id === rep.id).map(row => ({ ...row, store: storeMap.get(row.store_id) }));
+      const repFollowups = followups.filter(row => row.created_by === rep.id).map(row => ({ ...row, store: storeMap.get(row.store_id) }));
+      const completed = repFollowups.filter(row => row.status === 'completed');
+      const pending = repFollowups.filter(row => row.status === 'pending');
+      const overdue = pending.filter(row => row.due_date < today);
+      const responses = repFollowups.filter(row => row.customer_response || row.outcome);
+      const commitments = repFollowups.filter(row => row.commitment);
+      const calls = repActivities.filter(row => String(row.activity_type || '').toLowerCase().includes('call'));
+      const latest = [
+        ...repActivities.map(row => ({ date: row.created_at, type: row.activity_type || 'Activity' })),
+        ...repVisits.map(row => ({ date: row.visit_time, type: 'Store visit' })),
+        ...repFollowups.map(row => ({ date: row.updated_at || row.created_at, type: 'Follow-up' }))
+      ].filter(row => row.date).sort((a,b) => new Date(b.date) - new Date(a.date))[0];
+      return {
+        ...rep, repActivities, repVisits, repFollowups, completed, pending, overdue, responses, commitments, calls, latest,
+        totalInteractions: repActivities.length + repVisits.length,
+      };
+    });
+  }, [reps, stores, activities, visits, followups]);
+
+  const filtered = report.filter(rep =>
+    [rep.full_name, rep.email, rep.phone].some(value => String(value || '').toLowerCase().includes(search.toLowerCase())) ||
+    [...rep.repActivities, ...rep.repVisits, ...rep.repFollowups].some(row => {
+      const store = stores.find(item => item.id === row.store_id);
+      return [store?.store_name, store?.city, store?.lga, row.activity_type, row.message, row.notes, row.customer_response, row.commitment]
+        .some(value => String(value || '').toLowerCase().includes(search.toLowerCase()));
+    })
+  );
+  const summary = filtered.reduce((acc, rep) => ({
+    reps: acc.reps + 1,
+    visits: acc.visits + rep.repVisits.length,
+    activities: acc.activities + rep.repActivities.length,
+    completed: acc.completed + rep.completed.length,
+    pending: acc.pending + rep.pending.length,
+    overdue: acc.overdue + rep.overdue.length,
+    responses: acc.responses + rep.responses.length
+  }), { reps: 0, visits: 0, activities: 0, completed: 0, pending: 0, overdue: 0, responses: 0 });
+
+  const dateText = value => value ? new Date(value).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' }) : '—';
+  const storeText = row => {
+    const store = stores.find(item => item.id === row.store_id);
+    return store ? store.store_name + ([store.city, store.lga].filter(Boolean).length ? ' · ' + [store.city, store.lga].filter(Boolean).join(', ') : '') : 'Store not found';
+  };
+
+  return <div className="activity-report">
+    <div className="activity-report-hero">
+      <div><span>FIELD TEAM MONITORING</span><h2>Representative activity & visits</h2><p>Review store visits, customer contacts, follow-up outcomes and pending commitments.</p></div>
+      <button className="rep-refresh" onClick={loadReport} disabled={busy}><Activity size={16}/>{busy ? 'Updating…' : 'Refresh report'}</button>
+    </div>
+    <div className="activity-report-kpis">
+      <div><small>Store visits</small><strong>{summary.visits}</strong></div>
+      <div><small>Activities logged</small><strong>{summary.activities}</strong></div>
+      <div><small>Follow-ups completed</small><strong>{summary.completed}</strong></div>
+      <div><small>Pending follow-ups</small><strong>{summary.pending}</strong></div>
+      <div className="activity-report-alert"><small>Overdue follow-ups</small><strong>{summary.overdue}</strong></div>
+      <div><small>Customer responses</small><strong>{summary.responses}</strong></div>
+    </div>
+    <div className="panel activity-report-panel">
+      <div className="panel-heading"><div><h2>Team activity report</h2><p>{summary.reps} representatives · visits and records attributed to the representative ID saved on each record.</p></div><span className="table-count">{filtered.length} shown</span></div>
+      <div className="activity-report-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search representative, store or customer response…"/></div>
+      {busy && report.length === 0 ? <div className="empty-state">Loading activity records…</div> : filtered.length ? <div className="activity-report-list">
+        {filtered.map(rep => <section className="activity-rep-card" key={rep.id}>
+          <div className="activity-rep-head">
+            <div className="activity-rep-avatar">{(rep.full_name || 'R').trim().slice(0,1).toUpperCase()}</div>
+            <div className="activity-rep-name"><strong>{rep.full_name || 'Unnamed representative'}</strong><span>{rep.email || rep.phone || 'Sales representative'} · {rep.active === false ? 'Inactive' : 'Active'}</span></div>
+            <div className="activity-last-seen"><small>Latest recorded activity</small><strong>{rep.latest ? dateText(rep.latest.date) : 'No activity yet'}</strong></div>
+          </div>
+          <div className="activity-rep-metrics">
+            <div><small>Visits</small><strong>{rep.repVisits.length}</strong></div>
+            <div><small>Activities</small><strong>{rep.repActivities.length}</strong></div>
+            <div><small>Calls logged</small><strong>{rep.calls.length}</strong></div>
+            <div><small>Completed</small><strong>{rep.completed.length}</strong></div>
+            <div><small>Pending</small><strong>{rep.pending.length}</strong></div>
+            <div><small>Overdue</small><strong className={rep.overdue.length ? 'activity-danger' : ''}>{rep.overdue.length}</strong></div>
+          </div>
+          <details className="activity-rep-details">
+            <summary>View visits, activities and customer follow-ups <span>{rep.totalInteractions + rep.repFollowups.length} records</span></summary>
+            <div className="activity-detail-section"><h4>Store visits ({rep.repVisits.length})</h4>
+              {rep.repVisits.length ? <div className="activity-record-list">{rep.repVisits.map(row => <article key={'v'+row.id}><div><strong>{storeText(row)}</strong><small>{dateText(row.visit_time)}</small></div><p>{row.notes || 'No visit notes recorded.'}</p>{row.outcome && <span>Outcome: {row.outcome}</span>}{row.latitude != null && row.longitude != null && <small>Location captured: {Number(row.latitude).toFixed(5)}, {Number(row.longitude).toFixed(5)}</small>}</article>)}</div> : <p className="activity-empty">No store visits recorded.</p>}
+            </div>
+            <div className="activity-detail-section"><h4>Activities and calls ({rep.repActivities.length})</h4>
+              {rep.repActivities.length ? <div className="activity-record-list">{rep.repActivities.map(row => <article key={'a'+row.id}><div><strong>{storeText(row)} · {row.activity_type || 'Activity'}</strong><small>{dateText(row.created_at)}</small></div>{row.message && <p>{row.message}</p>}{row.outcome && <span>Outcome: {row.outcome}</span>}{row.next_follow_up && <small>Next follow-up: {row.next_follow_up}</small>}</article>)}</div> : <p className="activity-empty">No activities recorded.</p>}
+            </div>
+            <div className="activity-detail-section"><h4>Customer follow-ups ({rep.repFollowups.length})</h4>
+              {rep.repFollowups.length ? <div className="activity-record-list">{rep.repFollowups.map(row => <article key={'f'+row.id}><div><strong>{storeText(row)} · {row.follow_up_type}</strong><small>Created {dateText(row.created_at)} · Due {row.due_date || '—'}</small></div><span className={row.status === 'completed' ? 'activity-complete' : row.status === 'pending' && row.due_date < new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }) ? 'activity-danger' : ''}>{row.status}</span>{row.call_result && <small>Call: {row.call_result.replaceAll('_',' ')}</small>}{row.customer_response && <p>Customer: {row.customer_response}</p>}{row.commitment && <p>Commitment: {row.commitment}</p>}{row.next_follow_up_date && <small>Next contact: {row.next_follow_up_date}</small>}{row.notes && <p>Notes: {row.notes}</p>}</article>)}</div> : <p className="activity-empty">No follow-ups recorded by this representative.</p>}
+            </div>
+          </details>
+        </section>)}
+      </div> : <div className="empty-state"><Users size={24}/><strong>{search ? 'No matching activity records' : 'No representatives found'}</strong><span>{search ? 'Try another search.' : 'Activity records will appear here as your team logs visits and follow-ups.'}</span></div>}
+    </div>
+    <div className="rep-dashboard-note"><CheckCircle2 size={17}/><span>Visit and activity totals come from their representative_id fields. Follow-up records are attributed using created_by. Location coordinates appear only when a representative has recorded them during a visit.</span></div>
+  </div>;
+}
+
 
 function FollowUpCentre({ isAdmin, setNotice }) {
   const [stores, setStores] = useState([]);
