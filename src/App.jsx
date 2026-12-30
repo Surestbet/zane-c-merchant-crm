@@ -107,8 +107,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}
-        </div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/ >}</div>
       </main>
     </div>
   );
@@ -132,6 +131,119 @@ function Overview({ stats, recentInvoices, isAdmin, refresh }) {
     ['Overdue', money(stats.overdue), AlertCircle, 'Outstanding past due date', 'money']
   ];
   return <><div className="section-title"><div><h2>Business summary</h2><p>Figures update from your CRM records.</p></div><button className="secondary-btn" onClick={refresh}><Activity size={16}/> Refresh</button></div><div className="stats-grid">{cards.map(([label, value, Icon, desc]) => <div className="stat-card" key={label}><div className="stat-top"><span>{label}</span><div className="stat-icon"><Icon size={18}/></div></div><strong>{value}</strong><small>{desc}</small></div>)}</div><div className="panel"><div className="panel-heading"><div><h2>Recent sales invoices</h2><p>Latest invoices entered into the system</p></div><span className="table-count">{recentInvoices.length} records</span></div>{recentInvoices.length ? <div className="table-scroll"><table><thead><tr><th>Invoice</th><th>Store</th><th>Supply date</th><th className="right">Amount</th></tr></thead><tbody>{recentInvoices.map(row => <tr key={row.id}><td className="invoice-no">{row.invoice_number || '—'}</td><td>{row.stores?.store_name || 'Store'}</td><td>{row.supplied_date || '—'}</td><td className="right amount">{money(row.achievement)}</td></tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={23}/></div><strong>No invoices recorded yet</strong><span>Once the administrator imports or adds sales, they will appear here.</span></div>}</div><div className="info-note"><CheckCircle2 size={18}/><span><strong>Financial tracking is connected.</strong> Outstanding and overdue figures are calculated from invoice-linked collections and due dates.</span></div></>;
+}
+
+
+function StoresManager({ isAdmin, setNotice }) {
+  const emptyForm = { store_name: '', contact_person: '', phone: '', email: '', address: '', city: '', lga: '', state: 'Edo', active: true };
+  const [stores, setStores] = useState([]);
+  const [search, setSearch] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(emptyForm);
+  const [busy, setBusy] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+
+  async function loadStores() {
+    setBusy(true);
+    const { data, error } = await supabase.from('stores')
+      .select('id,store_name,contact_person,phone,email,address,city,lga,state,active')
+      .order('store_name', { ascending: true });
+    if (error) setNotice(error.message);
+    else setStores(data || []);
+    setBusy(false);
+  }
+
+  useEffect(() => { loadStores(); }, []);
+
+  function startNew() {
+    setEditingId(null);
+    setForm(emptyForm);
+    setShowForm(true);
+    setNotice('');
+  }
+
+  function startEdit(store) {
+    setEditingId(store.id);
+    setForm({
+      store_name: store.store_name || '', contact_person: store.contact_person || '',
+      phone: store.phone || '', email: store.email || '', address: store.address || '',
+      city: store.city || '', lga: store.lga || '', state: store.state || 'Edo',
+      active: store.active !== false
+    });
+    setShowForm(true);
+    setNotice('');
+  }
+
+  async function saveStore(e) {
+    e.preventDefault();
+    if (!isAdmin) return;
+    setBusy(true);
+    setNotice('');
+    const payload = {
+      ...form,
+      store_name: form.store_name.trim(),
+      contact_person: form.contact_person.trim() || null,
+      phone: form.phone.trim() || null,
+      email: form.email.trim() || null,
+      address: form.address.trim() || null,
+      city: form.city.trim() || null,
+      lga: form.lga.trim() || null,
+      state: form.state.trim() || null
+    };
+    const result = editingId
+      ? await supabase.from('stores').update(payload).eq('id', editingId)
+      : await supabase.from('stores').insert(payload);
+    if (result.error) {
+      setNotice(result.error.message);
+      setBusy(false);
+      return;
+    }
+    setShowForm(false);
+    setEditingId(null);
+    setForm(emptyForm);
+    await loadStores();
+    setNotice(editingId ? 'Store details updated.' : 'New store added.');
+  }
+
+  async function toggleActive(store) {
+    if (!isAdmin) return;
+    const { error } = await supabase.from('stores').update({ active: !store.active }).eq('id', store.id);
+    if (error) setNotice(error.message);
+    else {
+      setNotice(store.active ? 'Store marked inactive.' : 'Store reactivated.');
+      await loadStores();
+    }
+  }
+
+  const filtered = stores.filter(s => [s.store_name,s.contact_person,s.phone,s.city,s.lga]
+    .some(v => String(v || '').toLowerCase().includes(search.toLowerCase())));
+
+  return <div className="stores-workspace">
+    <div className="section-title">
+      <div><h2>Store directory</h2><p>{isAdmin ? 'Add and maintain your supermarket and KAM store records.' : 'Stores assigned to your sales account.'}</p></div>
+      <div className="store-actions"><button className="secondary-btn" onClick={loadStores}>Refresh</button>{isAdmin && <button className="primary-small" onClick={startNew}><Plus size={15}/> Add store</button>}</div>
+    </div>
+    {showForm && isAdmin && <form className="panel store-form" onSubmit={saveStore}>
+      <div className="panel-heading"><div><h2>{editingId ? 'Edit store details' : 'Add a new store'}</h2><p>Enter the supermarket or KAM store information.</p></div><button type="button" className="icon-btn" onClick={() => setShowForm(false)}><X size={18}/></button></div>
+      <div className="store-form-grid">
+        <label>Store name *<input required value={form.store_name} onChange={e => setForm({...form,store_name:e.target.value})} placeholder="e.g. ABC Supermarket"/></label>
+        <label>Contact person<input value={form.contact_person} onChange={e => setForm({...form,contact_person:e.target.value})} placeholder="Contact name"/></label>
+        <label>Phone number<input value={form.phone} onChange={e => setForm({...form,phone:e.target.value})} placeholder="080…"/></label>
+        <label>Email address<input type="email" value={form.email} onChange={e => setForm({...form,email:e.target.value})} placeholder="Optional"/></label>
+        <label>City / Town<input value={form.city} onChange={e => setForm({...form,city:e.target.value})} placeholder="Benin City"/></label>
+        <label>Local Government Area<input value={form.lga} onChange={e => setForm({...form,lga:e.target.value})} placeholder="Oredo"/></label>
+        <label>State<input value={form.state} onChange={e => setForm({...form,state:e.target.value})}/></label>
+        <label className="wide-field">Address<input value={form.address} onChange={e => setForm({...form,address:e.target.value})} placeholder="Street address"/></label>
+      </div>
+      <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save store'}</button></div>
+    </form>}
+    <div className="panel">
+      <div className="panel-heading"><div><h2>Registered stores</h2><p>Each store is listed once; its invoices will be kept as separate records.</p></div><span className="table-count">{filtered.length} stores</span></div>
+      <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search store, contact, phone or town…"/></div>
+      {busy && stores.length === 0 ? <div className="empty-state">Loading stores…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Store</th><th>Contact</th><th>Phone</th><th>Location</th><th>Status</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(store => <tr key={store.id}><td className="invoice-no">{store.store_name}</td><td>{store.contact_person || '—'}</td><td>{store.phone || '—'}</td><td>{[store.city,store.lga,store.state].filter(Boolean).join(', ') || store.address || '—'}</td><td><span className={store.active ? 'status-active' : 'status-inactive'}>{store.active ? 'Active' : 'Inactive'}</span></td>{isAdmin && <td><div className="row-actions"><button onClick={() => startEdit(store)}>Edit</button><button onClick={() => toggleActive(store)}>{store.active ? 'Deactivate' : 'Reactivate'}</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Store size={23}/></div><strong>{search ? 'No matching stores' : 'No stores added yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Add store to register your first supermarket or KAM store.' : 'No stores are assigned to your account yet.'}</span></div>}
+    </div>
+    <div className="info-note"><CheckCircle2 size={18}/><span><strong>Store records are kept separate from sales.</strong> The same supermarket can have many invoices without creating duplicate store profiles.</span></div>
+  </div>;
 }
 
 function SectionPlaceholder({ page, isAdmin }) {
