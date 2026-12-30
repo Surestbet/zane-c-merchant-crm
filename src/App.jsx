@@ -263,7 +263,7 @@ function InvoicesManager({ isAdmin, setNotice }) {
       supabase.from('sales_invoices')
         .select('id,store_id,invoice_number,supplied_date,target,achievement,credit_days,due_date,notes,stores(store_name)')
         .order('supplied_date', { ascending: false }),
-      supabase.from('stores').select('id,store_name').eq('active', true).order('store_name')
+      supabase.from('stores').select('id,store_name').order('store_name')
     ]);
     if (invoiceResult.error || storeResult.error) {
       setNotice([invoiceResult.error, storeResult.error].filter(Boolean).map(e => e.message).join(' · '));
@@ -393,7 +393,7 @@ function CollectionsManager({ isAdmin, setNotice }) {
       supabase.from('collections')
         .select('id,receipt_group,invoice_id,amount,payment_date,reference,method,notes,sales_invoices(invoice_number,achievement,stores(store_name))')
         .order('payment_date', { ascending: false }),
-      supabase.from('stores').select('id,store_name').eq('active', true).order('store_name')
+      supabase.from('stores').select('id,store_name').order('store_name')
     ]);
     if (paymentResult.error || storeResult.error) {
       setNotice([paymentResult.error, storeResult.error].filter(Boolean).map(e => e.message).join(' · '));
