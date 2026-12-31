@@ -1810,14 +1810,18 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
   useEffect(() => { loadProspects(); }, [isAdmin, userId]);
 
   async function findStores() {
-    const map = mapRef.current;
+    const map = mapProvider === 'google' ? googleMapRef.current : mapRef.current;
     if (!map) return;
     setBusy(true);
     setSelectedPlace(null);
     setShowRegistration(false);
     try {
-      const bounds = map.getBounds();
-      const south = bounds.getSouth(), west = bounds.getWest(), north = bounds.getNorth(), east = bounds.getEast();
+      const bounds = mapProvider === 'google' ? map.getBounds()?.toJSON() : map.getBounds();
+      if (!bounds) throw new Error('Map area is not ready yet. Please try again.');
+      const south = mapProvider === 'google' ? bounds.south : bounds.getSouth();
+      const west = mapProvider === 'google' ? bounds.west : bounds.getWest();
+      const north = mapProvider === 'google' ? bounds.north : bounds.getNorth();
+      const east = mapProvider === 'google' ? bounds.east : bounds.getEast();
       const query = '[out:json][timeout:25];(nwr["shop"~"supermarket|convenience|general|department_store|mall|wholesale|kiosk"](' + south + ',' + west + ',' + north + ',' + east + ');nwr["amenity"~"marketplace"](' + south + ',' + west + ',' + north + ',' + east + '););out center tags;';
       const response = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query));
       if (!response.ok) throw new Error('The store search service is busy. Please try again shortly.');
