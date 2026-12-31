@@ -67,7 +67,7 @@ export default function App() {
       supabase.from('stores').select('id', { count: 'exact', head: true }),
       supabase.from('sales_invoices').select('id', { count: 'exact', head: true }),
       supabase.from('invoice_financial_report').select('invoice_amount,total_collected,outstanding,overdue_amount'),
-      supabase.from('sales_invoices').select('id,invoice_number,supplied_date,achievement,store_id,is_opening_balance,stores(store_name)').order('created_at', { ascending: false })
+      supabase.from('sales_invoices').select('id,invoice_number,supplied_date,achievement,store_id,is_opening_balance,stores(store_name)').gte('created_at', todayStart).lt('created_at', tomorrowStart).order('created_at', { ascending: false })
     ]);
     if (stores.error || invoices.error || report.error || recent.error) {
       setNotice([stores.error, invoices.error, report.error, recent.error].filter(Boolean).map(e => e.message).join(' · '));
