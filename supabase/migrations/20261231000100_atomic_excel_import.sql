@@ -12,7 +12,7 @@ create or replace function public.import_sales_workbook(
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog
+set search_path = ''
 as $function$
 declare
   v_user_id uuid := auth.uid();
