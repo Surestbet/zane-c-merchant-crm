@@ -293,3 +293,13 @@
 .map-result-item span{font-size:10px;color:#718079;overflow-wrap:anywhere}
 .map-results-list>small{font-size:10px;color:#718079}
 @media(max-width:640px){.map-results-items{grid-template-columns:1fr;max-height:280px}}
+
+
+/* Inline invoice editing stays attached to the selected invoice row */
+.invoice-row-editing{background:#f0f7f2}
+.invoice-inline-edit-row>td{padding:0!important;background:#f7faf8;border-bottom:2px solid #c8dbcf}
+.invoice-inline-edit-form{display:grid;gap:12px;padding:16px;border:1px solid #d9e7dd;border-radius:0 0 12px 12px;background:#fbfdfb}
+.invoice-inline-edit-form .panel-heading{padding:0 0 10px}
+.invoice-inline-edit-form .panel-heading h3{margin:0;color:#234735;font-size:15px}
+.invoice-inline-edit-form .panel-heading p{margin:4px 0 0;color:#718079;font-size:11px}
+@media(max-width:640px){.invoice-inline-edit-form{padding:12px}.invoice-inline-edit-form .store-form-grid{grid-template-columns:1fr}}
