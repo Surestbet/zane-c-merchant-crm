@@ -1861,7 +1861,7 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
 
   async function searchArea(event) {
     event.preventDefault();
-    if (!searchText.trim() || !mapRef.current) return;
+    if (!searchText.trim() || !(mapProvider === 'google' ? googleMapRef.current : mapRef.current)) return;
     setBusy(true);
     try {
       const queryText = searchText.trim().toLowerCase().includes('edo') ? searchText.trim() + ', Nigeria' : searchText.trim() + ', Edo State, Nigeria';
@@ -1951,7 +1951,7 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
       <button className="primary-small" type="button" onClick={findStores} disabled={!mapReady || busy}>{busy ? 'Searching…' : 'Find stores on map'}</button>
     </div>
     <div className="map-status"><span>{gpsMessage}</span><strong>{placeCount} mapped places found</strong></div>
-    <div ref={mapElement} className="store-finder-map" aria-label={mapProvider === 'google' ? 'Google map showing shops and supermarkets in Edo State' : 'OpenStreetMap showing shops and supermarkets in Edo State'}>{mapProvider === 'google' && !googleKey && <div className="map-key-placeholder">Add your free Google Maps Demo Key above to load Google Maps.</div>}</div>
+    {mapProvider === 'google' && !googleKey ? <div className="store-finder-map map-key-placeholder">Add your free Google Maps Demo Key above to load Google Maps.</div> : <div ref={mapElement} className="store-finder-map" aria-label={mapProvider === 'google' ? 'Google map showing shops and supermarkets in Edo State' : 'OpenStreetMap showing shops and supermarkets in Edo State'}/> }
     {selectedPlace && <div className="map-place-card"><div><strong>{selectedPlace.name}</strong><span>{selectedPlace.type.replaceAll('_', ' ')}{selectedPlace.address ? ' · ' + selectedPlace.address : ''}</span><small>Coordinates: {selectedPlace.lat.toFixed(5)}, {selectedPlace.lon.toFixed(5)}</small></div><div className="map-place-actions"><a className="secondary-btn" href={routeUrl} target="_blank" rel="noreferrer">Open directions</a><button className="primary-small" type="button" onClick={() => setShowRegistration(value => !value)}>{showRegistration ? 'Close form' : 'Add to CRM'}</button></div></div>}
     {selectedPlace && showRegistration && <form className="store-prospect-form panel" onSubmit={submitProspect}>
       <div className="panel-heading"><div><h2>Submit new store</h2><p>Check the details before sending this store for admin review.</p></div></div>
