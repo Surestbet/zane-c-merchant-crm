@@ -43,8 +43,10 @@ begin
   if nullif(btrim(p_file_name), '') is null then
     raise exception 'The workbook file name is required.';
   end if;
-  if jsonb_typeof(p_rows) is distinct from 'array'
-     or jsonb_array_length(p_rows) = 0 then
+  if jsonb_typeof(p_rows) is distinct from 'array' then
+    raise exception 'The workbook rows must be supplied as a JSON array.';
+  end if;
+  if jsonb_array_length(p_rows) = 0 then
     raise exception 'The workbook contains no importable rows.';
   end if;
   if jsonb_array_length(p_rows) > 10000 then
