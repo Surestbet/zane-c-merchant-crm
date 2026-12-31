@@ -2,14 +2,14 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
 import ExcelImportManager from './ExcelImportManager.jsx';
 import {
-  Activity, AlertCircle, ArrowDownToLine, Building2, CalendarDays,
+  Activity, AlertCircle, ArrowDownToLine, Building2, CalendarDays, MapPinned, LocateFixed,
   CheckCircle2, ChevronDown, ClipboardList, CreditCard, LayoutDashboard,
   LogOut, Menu, MessageCircle, Plus, Search, Settings, Store, Users,
   Wallet, X, Target, TrendingUp, PhoneCall, FileText
 } from 'lucide-react';
 
 const navItems = [
-  ['Overview', LayoutDashboard], ['Stores', Store], ['Excel Import', ArrowDownToLine], ['Sales & Invoices', ClipboardList],
+  ['Overview', LayoutDashboard], ['Store Finder', MapPinned], ['Stores', Store], ['Excel Import', ArrowDownToLine], ['Sales & Invoices', ClipboardList],
   ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Representatives', Users], ['Representative Performance', Activity], ['Representative Activity & Visits', ClipboardList], ['Activities', Activity],
   ['Team Chat', MessageCircle], ['Settings', Settings]
 ];
@@ -134,7 +134,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -1694,6 +1694,138 @@ function TeamChat({ userId, profile, setNotice }) {
     </form>
     <div style={{ padding: '0 16px 12px', fontSize: 11, color: 'var(--muted, #64748b)' }}>Messages are visible to signed-in team members. Attachments are private to the CRM team (maximum 10 MB).</div>
   </div>;
+}
+
+
+function StoreFinderMap({ setNotice }) {
+  const mapElement = useRef(null);
+  const mapRef = useRef(null);
+  const markerLayerRef = useRef(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [gpsBusy, setGpsBusy] = useState(false);
+  const [searchText, setSearchText] = useState('Edo State, Nigeria');
+  const [placeCount, setPlaceCount] = useState(0);
+  const [selectedPlace, setSelectedPlace] = useState(null);
+  const [gpsMessage, setGpsMessage] = useState('Use your location to find stores around you.');
+  const [radius, setRadius] = useState('5000');
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadLeaflet = async () => {
+      if (!document.querySelector('link[data-leaflet-css]')) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        link.dataset.leafletCss = 'true';
+        document.head.appendChild(link);
+      }
+      if (!window.L) {
+        await new Promise((resolve, reject) => {
+          const existing = document.querySelector('script[data-leaflet-js]');
+          if (existing) { existing.addEventListener('load', resolve, { once: true }); existing.addEventListener('error', reject, { once: true }); return; }
+          const script = document.createElement('script');
+          script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+          script.dataset.leafletJs = 'true';
+          script.onload = resolve;
+          script.onerror = reject;
+          document.body.appendChild(script);
+        });
+      }
+      if (cancelled || !mapElement.current || mapRef.current) return;
+      const map = window.L.map(mapElement.current).setView([6.335, 5.6037], 10);
+      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      mapRef.current = map;
+      markerLayerRef.current = window.L.layerGroup().addTo(map);
+      setMapReady(true);
+    };
+    loadLeaflet().catch(() => setNotice('The map could not load. Please check your internet connection and try again.'));
+    return () => { cancelled = true; if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; } };
+  }, [setNotice]);
+
+  async function findStores() {
+    const map = mapRef.current;
+    if (!map) return;
+    setBusy(true);
+    setSelectedPlace(null);
+    try {
+      const bounds = map.getBounds();
+      const south = bounds.getSouth(), west = bounds.getWest(), north = bounds.getNorth(), east = bounds.getEast();
+      const query = '[out:json][timeout:25];(nwr["shop"~"supermarket|convenience|general|department_store|mall|wholesale|kiosk"](' + south + ',' + west + ',' + north + ',' + east + ');nwr["amenity"~"marketplace"](' + south + ',' + west + ',' + north + ',' + east + '););out center tags;';
+      const response = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query));
+      if (!response.ok) throw new Error('The store search service is busy. Please try again shortly.');
+      const data = await response.json();
+      const places = (data.elements || []).map(item => ({
+        id: item.type + '-' + item.id,
+        name: item.tags?.name || item.tags?.['name:en'] || item.tags?.brand || 'Unnamed shop',
+        type: item.tags?.shop || item.tags?.amenity || 'retail',
+        lat: item.lat ?? item.center?.lat,
+        lon: item.lon ?? item.center?.lon,
+        address: [item.tags?.['addr:street'], item.tags?.['addr:suburb'], item.tags?.['addr:city']].filter(Boolean).join(', ')
+      })).filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lon));
+      markerLayerRef.current?.clearLayers();
+      places.forEach(place => {
+        const marker = window.L.marker([place.lat, place.lon]).addTo(markerLayerRef.current);
+        marker.bindPopup('<strong>' + escapeMapText(place.name) + '</strong><br/>' + escapeMapText(place.type.replaceAll('_', ' ')) + (place.address ? '<br/>' + escapeMapText(place.address) : ''));
+        marker.on('click', () => setSelectedPlace(place));
+      });
+      setPlaceCount(places.length);
+      setGpsMessage(places.length ? 'Select a map marker to view a discovered business.' : 'No mapped shops found in this map area. Try zooming out or moving the map.');
+    } catch (error) {
+      setNotice(error.message || 'Unable to search for stores right now.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function locateMe() {
+    if (!navigator.geolocation) { setGpsMessage('GPS location is not supported by this browser.'); return; }
+    setGpsBusy(true);
+    navigator.geolocation.getCurrentPosition(position => {
+      mapRef.current?.setView([position.coords.latitude, position.coords.longitude], 15);
+      setGpsMessage('Your current GPS location is shown on the map. Tap Find stores nearby.');
+      window.L.circleMarker([position.coords.latitude, position.coords.longitude], { radius: 8, color: '#fff', weight: 3, fillColor: '#1769aa', fillOpacity: 1 }).addTo(mapRef.current).bindPopup('Your current location').openPopup();
+      setGpsBusy(false);
+    }, error => {
+      setGpsMessage(error.code === 1 ? 'Location permission was denied. Allow location access in your browser settings.' : 'Could not get your GPS location. Please try again.');
+      setGpsBusy(false);
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  }
+
+  async function searchArea(event) {
+    event.preventDefault();
+    if (!searchText.trim() || !mapRef.current) return;
+    setBusy(true);
+    try {
+      const response = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(searchText.trim() + ', Edo State, Nigeria'));
+      if (!response.ok) throw new Error('Location search is temporarily unavailable.');
+      const results = await response.json();
+      if (!results.length) throw new Error('We could not find that location. Try a town or LGA in Edo State.');
+      mapRef.current.setView([Number(results[0].lat), Number(results[0].lon)], 13);
+    } catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  }
+
+  const routeUrl = selectedPlace ? 'https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=' + selectedPlace.lat + '%2C' + selectedPlace.lon : '';
+  return <div className="store-finder">
+    <div className="store-finder-intro"><div><h2>Discover supermarkets and shops around Edo State</h2><p>Explore mapped businesses, use your phone GPS and search by town or area.</p></div><span className="map-source">OpenStreetMap</span></div>
+    <div className="store-finder-toolbar">
+      <form className="map-search-form" onSubmit={searchArea}><input value={searchText} onChange={e => setSearchText(e.target.value)} placeholder="Search a town, LGA or area in Edo State"/><button className="secondary-btn" type="submit" disabled={busy}><Search size={16}/> Search area</button></form>
+      <button className="secondary-btn" type="button" onClick={locateMe} disabled={gpsBusy}><LocateFixed size={16}/>{gpsBusy ? 'Locating…' : 'My GPS location'}</button>
+      <button className="primary-small" type="button" onClick={findStores} disabled={!mapReady || busy}>{busy ? 'Searching…' : 'Find stores on map'}</button>
+    </div>
+    <div className="map-status"><span>{gpsMessage}</span><strong>{placeCount} mapped places found</strong></div>
+    <div ref={mapElement} className="store-finder-map" aria-label="Map showing shops and supermarkets in Edo State"/>
+    {selectedPlace && <div className="map-place-card"><div><strong>{selectedPlace.name}</strong><span>{selectedPlace.type.replaceAll('_', ' ')}{selectedPlace.address ? ' · ' + selectedPlace.address : ''}</span><small>Coordinates: {selectedPlace.lat.toFixed(5)}, {selectedPlace.lon.toFixed(5)}</small></div><a className="secondary-btn" href={routeUrl} target="_blank" rel="noreferrer">Open directions</a></div>}
+    <div className="map-disclaimer">Map results come from OpenStreetMap community data, so some businesses may be missing or have outdated details. Confirm a store's details before adding it to the CRM. Store registration will be connected in the next stage.</div>
+  </div>;
+}
+
+function escapeMapText(value) {
+  return String(value || '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 }
 
 function SectionPlaceholder({ page, isAdmin }) {
