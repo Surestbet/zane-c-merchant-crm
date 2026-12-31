@@ -63,6 +63,11 @@ export default function App() {
   }, [session, profile]);
 
   async function loadDashboard() {
+    // Use the Nigeria business day (Africa/Lagos, UTC+1).
+    const lagosNow = new Date(Date.now() + 60 * 60 * 1000);
+    const lagosMidnightUtc = Date.UTC(lagosNow.getUTCFullYear(), lagosNow.getUTCMonth(), lagosNow.getUTCDate()) - 60 * 60 * 1000;
+    const todayStart = new Date(lagosMidnightUtc).toISOString();
+    const tomorrowStart = new Date(lagosMidnightUtc + 24 * 60 * 60 * 1000).toISOString();
     const [stores, invoices, report, recent] = await Promise.all([
       supabase.from('stores').select('id', { count: 'exact', head: true }),
       supabase.from('sales_invoices').select('id', { count: 'exact', head: true }),
