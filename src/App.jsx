@@ -18,6 +18,10 @@ function money(value) {
   return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(Number(value || 0));
 }
 
+function moneyExact(value) {
+  return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0));
+}
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -642,7 +646,7 @@ function CollectionsManager({ isAdmin, setNotice }) {
           <div className="collection-payment-entry wide-field">
             <div className="collection-balance-card">
               <small>Outstanding balance</small>
-              <strong>{form.store_id ? money(selectedBalance) : '—'}</strong>
+              <strong>{form.store_id ? moneyExact(selectedBalance) : '—'}</strong>
               <span>{form.store_id ? (stores.find(store => store.id === form.store_id)?.store_name || 'Selected store') : 'Select a paying store to view its balance'}</span>
             </div>
             <label>Amount Paid (₦) *
