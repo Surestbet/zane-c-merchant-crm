@@ -303,3 +303,17 @@
 .invoice-inline-edit-form .panel-heading h3{margin:0;color:#234735;font-size:15px}
 .invoice-inline-edit-form .panel-heading p{margin:4px 0 0;color:#718079;font-size:11px}
 @media(max-width:640px){.invoice-inline-edit-form{padding:12px}.invoice-inline-edit-form .store-form-grid{grid-template-columns:1fr}}
+
+
+/* Searchable store picker and side-by-side collection balance/payment entry */
+.collection-store-suggestions{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto;padding:6px;border:1px solid #dbe6df;border-radius:9px;background:#fff}
+.collection-store-suggestions button{width:100%;padding:10px 12px;border:0;border-radius:6px;background:#f7faf8;color:#244334;text-align:left;font:inherit;cursor:pointer}
+.collection-store-suggestions button:hover,.collection-store-suggestions button:focus{background:#e8f2eb;outline:2px solid #8fb39a}
+.collection-payment-entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:12px}
+.collection-balance-card{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:5px;min-width:0;padding:14px;border:1px solid #cfe0d3;border-radius:10px;background:#f1f7f2}
+.collection-balance-card small{color:#63776a;font-size:11px}
+.collection-balance-card strong{color:#1d5634;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+.collection-balance-card span{color:#52675a;font-size:12px;overflow-wrap:anywhere}
+.collection-balance-card button{margin-top:4px;padding:0;border:0;background:transparent;color:#236343;font-size:12px;text-decoration:underline;cursor:pointer}
+.collection-payment-entry>label{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0}
+@media(max-width:640px){.collection-payment-entry{grid-template-columns:minmax(0,1fr)}.collection-balance-card strong{font-size:20px}}
