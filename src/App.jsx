@@ -6,13 +6,13 @@ import {
   Activity, AlertCircle, ArrowDownToLine, Building2, CalendarDays, MapPinned, LocateFixed,
   CheckCircle2, ChevronDown, ClipboardList, CreditCard, LayoutDashboard,
   LogOut, Menu, MessageCircle, Plus, Search, Settings, Store, Users,
-  Wallet, X, Target, TrendingUp, PhoneCall, FileText, Trophy
+  Wallet, X, Target, TrendingUp, PhoneCall, FileText, Trophy, ShieldCheck
 } from 'lucide-react';
 
 const navItems = [
   ['Overview', LayoutDashboard], ['Store Finder', MapPinned], ['Stores', Store], ['Excel Import', ArrowDownToLine], ['Sales & Invoices', ClipboardList],
   ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Store Account Statement', FileText], ['Quarterly Store Ranking', Trophy], ['Representatives', Users], ['Representative Performance', Activity], ['Representative Activity & Visits', ClipboardList], ['Activities', Activity],
-  ['Team Chat', MessageCircle], ['Settings', Settings]
+  ['Team Chat', MessageCircle], ['Settings', Settings], ['User & Access Management', ShieldCheck]
 ];
 
 function money(value) {
@@ -168,7 +168,7 @@ export default function App() {
       <aside className={mobileMenu ? 'sidebar open' : 'sidebar'}>
         <div className="brand"><div className="brand-mark">Z</div><div><strong>ZANE C</strong><span>MERCHANT ENTERPRISE</span></div><button className="close-menu" onClick={() => setMobileMenu(false)}><X size={20}/></button></div>
         <div className="workspace-label">WORKSPACE</div>
-        <nav>{navItems.filter(([label]) => isAdmin || !['Representatives','Settings','Representative Activity & Visits','Excel Import'].includes(label)).map(([label, Icon]) => <button key={label} className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(label); setMobileMenu(false); }}><Icon size={18}/><span>{label}</span></button>)}</nav>
+        <nav>{navItems.filter(([label]) => isAdmin || !['Representatives','Settings','User & Access Management','Representative Activity & Visits','Excel Import'].includes(label)).map(([label, Icon]) => <button key={label} className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(label); setMobileMenu(false); }}><Icon size={18}/><span>{label}</span></button>)}</nav>
         <div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{profile.full_name || profile.email}</strong><span>{isAdmin ? 'Administrator' : 'Sales representative'}</span></div><button title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
       </aside>
       {mobileMenu && <button className="scrim" onClick={() => setMobileMenu(false)} aria-label="Close menu"/>}
@@ -182,7 +182,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' && isAdmin ? <BusinessProfileSettings userId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' && isAdmin ? <BusinessProfileSettings userId={session.user.id} setNotice={setNotice}/> : page === 'User & Access Management' && isAdmin ? <UserAccessManagement currentUserId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -2599,6 +2599,126 @@ function BusinessProfileSettings({ userId, setNotice }) {
       </>}
     </form>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Your existing CRM records are safe.</strong> Saving this profile only updates the company contact details. It does not change invoices, collections, store records or user login accounts.</span></div>
+  </div>;
+}
+
+
+function UserAccessManagement({ currentUserId, setNotice }) {
+  const [users, setUsers] = useState([]);
+  const [search, setSearch] = useState('');
+  const [editingId, setEditingId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState({ full_name: '', phone: '', address: '', position: '', role: 'representative', active: true });
+
+  async function loadUsers() {
+    setBusy(true);
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id,full_name,email,phone,address,position,role,active,created_at')
+      .order('created_at', { ascending: false });
+    if (error) setNotice(error.message);
+    else setUsers(data || []);
+    setBusy(false);
+  }
+
+  useEffect(() => { loadUsers(); }, []);
+
+  function startEdit(user) {
+    setEditingId(user.id);
+    setForm({
+      full_name: user.full_name || '',
+      phone: user.phone || '',
+      address: user.address || '',
+      position: user.position || '',
+      role: user.role || 'representative',
+      active: user.active !== false
+    });
+    setNotice('');
+  }
+
+  async function saveUser(event) {
+    event.preventDefault();
+    if (!editingId || !form.full_name.trim()) {
+      setNotice("Please enter the user’s full name.");
+      return;
+    }
+    const original = users.find(user => user.id === editingId);
+    if (!original) return;
+    if (editingId === currentUserId && (form.role !== original.role || form.active !== original.active)) {
+      setNotice('For security, you cannot change your own role or account status here.');
+      return;
+    }
+    if (original.role === 'admin' && original.active !== false && (form.role !== 'admin' || !form.active)) {
+      const otherActiveAdmins = users.filter(user => user.id !== editingId && user.role === 'admin' && user.active !== false);
+      if (!otherActiveAdmins.length) {
+        setNotice('At least one other active administrator is required before changing this account.');
+        return;
+      }
+    }
+    setBusy(true);
+    const { error } = await supabase.from('profiles').update({
+      full_name: form.full_name.trim(),
+      phone: form.phone.trim() || null,
+      address: form.address.trim() || null,
+      position: form.position.trim() || null,
+      role: form.role,
+      active: form.active
+    }).eq('id', editingId);
+    if (error) setNotice(error.message);
+    else {
+      setNotice('User profile and access settings updated.');
+      setEditingId('');
+      await loadUsers();
+    }
+    setBusy(false);
+  }
+
+  const filteredUsers = users.filter(user =>
+    [user.full_name, user.email, user.phone, user.position, user.role]
+      .some(value => String(value || '').toLowerCase().includes(search.toLowerCase()))
+  );
+  const activeCount = users.filter(user => user.active !== false).length;
+  const adminCount = users.filter(user => user.role === 'admin' && user.active !== false).length;
+
+  return <div className="business-settings">
+    <div className="section-title">
+      <div><h2>User &amp; access management</h2><p>Manage registered CRM accounts, user details, roles and account access.</p></div>
+      <span className="status-active">ADMIN ONLY</span>
+    </div>
+    <div className="store-year-summary">
+      <div><span>Registered accounts</span><strong>{users.length}</strong><small>All CRM profiles</small></div>
+      <div><span>Active accounts</span><strong>{activeCount}</strong><small>Can sign in to the CRM</small></div>
+      <div><span>Active administrators</span><strong>{adminCount}</strong><small>Full administrative access</small></div>
+    </div>
+    <div className="info-note"><CheckCircle2 size={18}/><span><strong>Adding a new login:</strong> First create the person's login in Supabase Dashboard → Authentication → Users. The CRM automatically creates their profile. Return here and refresh to edit their details, assign their role and activate or deactivate access. Never share an administrator login.</span></div>
+    <div className="panel">
+      <div className="panel-heading"><div><h2>Registered users</h2><p>Administrators and sales representatives</p></div><button className="secondary-btn" type="button" onClick={loadUsers} disabled={busy}><Activity size={16}/>{busy ? 'Refreshing…' : 'Refresh'}</button></div>
+      <div className="store-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name, email, phone or role…"/></div>
+      {filteredUsers.length ? <div className="table-scroll"><table><thead><tr><th>User</th><th>Role</th><th>Position</th><th>Status</th><th>Action</th></tr></thead><tbody>
+        {filteredUsers.map(user => <Fragment key={user.id}>
+          <tr className={editingId === user.id ? 'invoice-row-editing' : ''}>
+            <td><strong>{user.full_name || 'Unnamed user'}</strong><br/><small>{user.email || 'No email'}</small><small>{user.phone || ''}</small></td>
+            <td>{user.role === 'admin' ? 'Administrator' : 'Representative'}</td>
+            <td>{user.position || '—'}</td>
+            <td><span className={user.active === false ? 'status-inactive' : 'status-active'}>{user.active === false ? 'Inactive' : 'Active'}</span></td>
+            <td><div className="row-actions"><button type="button" onClick={() => startEdit(user)}>Edit access</button></div></td>
+          </tr>
+          {editingId === user.id && <tr className="invoice-inline-edit-row"><td colSpan={5}><form className="invoice-inline-edit-form" onSubmit={saveUser}>
+            <div className="panel-heading"><div><h3>Edit user — {user.full_name || user.email}</h3><p>Changes apply to this person's CRM profile and access.</p></div><button type="button" className="icon-btn" onClick={() => setEditingId('')}><X size={18}/></button></div>
+            <div className="store-form-grid">
+              <label>Full name *<input required value={form.full_name} onChange={event => setForm({...form,full_name:event.target.value})}/></label>
+              <label>Phone number<input value={form.phone} onChange={event => setForm({...form,phone:event.target.value})}/></label>
+              <label>Position<input value={form.position} onChange={event => setForm({...form,position:event.target.value})} placeholder="Sales Representative / Manager"/></label>
+              <label>Role<select value={form.role} disabled={user.id === currentUserId} onChange={event => setForm({...form,role:event.target.value})}><option value="representative">Representative</option><option value="admin">Administrator</option></select></label>
+              <label>Account status<select value={form.active ? 'active' : 'inactive'} disabled={user.id === currentUserId} onChange={event => setForm({...form,active:event.target.value === 'active'})}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+              <label className="wide-field">Address<input value={form.address} onChange={event => setForm({...form,address:event.target.value})}/></label>
+            </div>
+            <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setEditingId('')}>Cancel</button><button className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save user settings'}</button></div>
+          </form></td></tr>}
+        </Fragment>)}
+      </tbody></table></div> : <div className="empty-state"><Users size={22}/><strong>{search ? 'No matching users' : 'No user profiles found'}</strong><span>{search ? 'Try another search.' : 'Refresh after creating a login account.'}</span></div>}
+    </div>
+    <div className="info-note"><AlertCircle size={18}/><span><strong>Access protection:</strong> You cannot change your own role or deactivate your own account here. The system also prevents removing the last active administrator.</span></div>
   </div>;
 }
 
