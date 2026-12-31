@@ -351,3 +351,26 @@
 .collection-editor-panel .collection-payment-entry>label input{display:block;width:100%;margin-top:6px;min-height:42px;border:1px solid #dfe8e2;border-radius:7px;padding:10px 11px;font-size:13px;outline:none;background:#fff;color:#243b30}
 .collection-editor-panel .collection-payment-entry>label input:focus{border-color:#3e765c;box-shadow:0 0 0 3px #3e765c18}
 @media(max-width:640px){.collection-editor-panel .store-form-grid{grid-template-columns:1fr;padding:14px 12px}.collection-editor-panel .collection-payment-entry{grid-template-columns:minmax(0,1fr)}.collection-editor-panel .form-footer{padding:0 12px 14px}}
+
+
+/* Shared monthly business target */
+.monthly-target-panel{background:#fff;border:1px solid #e6ede8;border-radius:13px;padding:20px;margin:0 0 22px}
+.monthly-target-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
+.monthly-target-kicker{display:flex;align-items:center;gap:7px;color:#42745b;font-size:9px;font-weight:800;letter-spacing:1.1px}
+.monthly-target-heading h2{font:800 19px Manrope;color:#1a3e32;margin:9px 0 3px}
+.monthly-target-heading p{font-size:10px;color:#8a9891;margin:0}
+.monthly-target-form{width:min(100%,360px)}
+.monthly-target-form label{display:block;color:#63766a;font-size:10px;font-weight:700;margin-bottom:6px}
+.monthly-target-form>div{display:flex;gap:7px}
+.monthly-target-form input{width:100%;min-width:0;border:1px solid #dfe8e2;border-radius:8px;padding:10px 11px;font-size:12px;color:#263c30;outline:none}
+.monthly-target-form input:focus{border-color:#3e765c;box-shadow:0 0 0 3px #3e765c18}
+.monthly-target-form .primary-small{white-space:nowrap}
+.monthly-target-form button:disabled{opacity:.6;cursor:wait}
+.monthly-target-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:21px 0 13px}
+.monthly-target-metrics>div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.monthly-target-metrics span{font-size:10px;color:#819087}
+.monthly-target-metrics strong{font:800 16px Manrope;color:#244b3b;overflow-wrap:anywhere}
+.monthly-target-track{height:9px;background:#edf2ee;border-radius:20px;overflow:hidden}
+.monthly-target-track>div{height:100%;background:#3d795b;border-radius:20px;transition:width .25s ease}
+.monthly-target-hint{font-size:10px;color:#9a7a43;margin:9px 0 0}
+@media(max-width:650px){.monthly-target-panel{padding:15px}.monthly-target-heading{display:block}.monthly-target-form{width:100%;margin-top:16px}.monthly-target-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 10px}.monthly-target-metrics strong{font-size:14px}}
