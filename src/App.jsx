@@ -9,7 +9,7 @@ import {
   Wallet, X, Target, TrendingUp, PhoneCall, FileText, Trophy, ShieldCheck
 } from 'lucide-react';
 
-const VAPID_PUBLIC_KEY = 'BOIK1V9WEe1oNf-gMJ-xuCg5_gJBqsHwq0cYlck0qW0NRVYlx5274DezLylO8XDJZlaVJzPJ6WdSwzyHfmq8QAk';
+const VAPID_PUBLIC_KEY = 'BNN-hcbHYkWys0efmvhHvLHHSviuxIn8RWl7XjFO9BbmQxF6eHl1eprZz5rhvMjGkSRQMa1kLDeK7w2irt-tzHs';
 
 function urlBase64ToUint8Array(value) {
   const padding = '='.repeat((4 - value.length % 4) % 4);
