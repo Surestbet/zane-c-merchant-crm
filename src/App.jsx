@@ -816,11 +816,12 @@ function StoreAccountStatement({ isAdmin, userId, setNotice }) {
       credit: Number(payment.amount || 0),
       notes: payment.notes || ''
     }));
-    const combined = [...invoiceTransactions, ...paymentTransactions].sort((a, b) =>
-      String(a.date || '').localeCompare(String(b.date || '')) ||
-      (a.debit > 0 ? -1 : 1) ||
-      a.reference.localeCompare(b.reference)
-    );
+    const combined = [...invoiceTransactions, ...paymentTransactions].sort((a, b) => {
+      const byDate = String(a.date || '').localeCompare(String(b.date || ''));
+      if (byDate) return byDate;
+      if ((a.debit > 0) !== (b.debit > 0)) return a.debit > 0 ? -1 : 1;
+      return String(a.reference || '').localeCompare(String(b.reference || ''));
+    });
     let balance = 0;
     return combined.map(row => {
       balance += row.debit - row.credit;
