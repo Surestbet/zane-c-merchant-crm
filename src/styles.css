@@ -449,3 +449,11 @@
 .quarterly-store-location{display:block;margin-top:3px;color:#89968e;font-size:9px}
 .quarterly-ranking-footnote{font-size:10px;color:#87948c;line-height:1.6;margin:12px 2px}
 @media(max-width:760px){.quarterly-ranking-period{grid-template-columns:repeat(2,minmax(0,1fr))}.quarterly-ranking-period>div{padding:12px}.quarterly-ranking-period strong{font-size:14px}.quarterly-ranking-workspace .section-title{align-items:flex-start;flex-direction:column}.quarterly-ranking-workspace .store-financial-actions{width:100%}.quarterly-ranking-workspace .store-financial-actions label{flex:1}.quarterly-ranking-workspace .store-financial-actions select{width:100%}}
+
+/* Business profile settings */
+.business-settings{display:flex;flex-direction:column;gap:15px}
+.business-profile-grid label{min-width:0}
+.business-profile-grid input{min-height:42px}
+.business-profile-grid input[type="email"],.business-profile-grid input[type="tel"]{width:100%}
+.business-settings .panel-heading{align-items:center}
+@media(max-width:650px){.business-profile-grid{grid-template-columns:1fr}.business-profile-grid .wide-field{grid-column:auto}.business-settings .section-title{align-items:flex-start;gap:10px;flex-direction:column}.business-settings .form-footer{padding-left:15px;padding-right:15px}.business-settings .form-footer button{width:100%;min-height:44px}}

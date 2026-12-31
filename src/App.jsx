@@ -182,7 +182,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' && isAdmin ? <BusinessProfileSettings userId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -2501,6 +2501,105 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
 
 function escapeMapText(value) {
   return String(value || '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+}
+
+function BusinessProfileSettings({ userId, setNotice }) {
+  const emptyProfile = {
+    business_name: 'ZANE C MERCHANT ENTERPRISE',
+    phone: '',
+    email: '',
+    address: '',
+    city: '',
+    state: 'Edo'
+  };
+  const [form, setForm] = useState(emptyProfile);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    loadBusinessProfile();
+  }, []);
+
+  async function loadBusinessProfile() {
+    setLoadingProfile(true);
+    const { data, error } = await supabase
+      .from('business_profile_settings')
+      .select('business_name,phone,email,address,city,state')
+      .eq('id', 1)
+      .maybeSingle();
+    if (error) {
+      setNotice(error.message);
+    } else if (data) {
+      setForm({ ...emptyProfile, ...data });
+    }
+    setLoadingProfile(false);
+  }
+
+  function updateField(field, value) {
+    setForm(current => ({ ...current, [field]: value }));
+  }
+
+  async function saveBusinessProfile(event) {
+    event.preventDefault();
+    if (!form.business_name.trim()) {
+      setNotice('Please enter the business name.');
+      return;
+    }
+    setSaving(true);
+    setNotice('');
+    const { error } = await supabase.from('business_profile_settings').upsert({
+      id: 1,
+      business_name: form.business_name.trim(),
+      phone: form.phone.trim() || null,
+      email: form.email.trim() || null,
+      address: form.address.trim() || null,
+      city: form.city.trim() || null,
+      state: form.state.trim() || 'Edo',
+      updated_by: userId,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'id' });
+    if (error) {
+      setNotice(error.message);
+    } else {
+      setNotice('Business profile saved successfully.');
+      await loadBusinessProfile();
+    }
+    setSaving(false);
+  }
+
+  return <div className="business-settings">
+    <div className="section-title">
+      <div><h2>Business profile</h2><p>Update the official contact details for your business workspace.</p></div>
+      <span className="status-active">ADMIN ONLY</span>
+    </div>
+    <form className="panel store-form" onSubmit={saveBusinessProfile}>
+      <div className="panel-heading"><div><h2>Company information</h2><p>These details are stored centrally and can be used by other CRM features later.</p></div></div>
+      {loadingProfile ? <div className="empty-state"><strong>Loading business profile…</strong></div> : <>
+        <div className="store-form-grid business-profile-grid">
+          <label className="wide-field">Business name
+            <input type="text" value={form.business_name} onChange={event => updateField('business_name', event.target.value)} placeholder="Enter registered business name" required/>
+          </label>
+          <label>Business phone
+            <input type="tel" value={form.phone} onChange={event => updateField('phone', event.target.value)} placeholder="Enter business phone number"/>
+          </label>
+          <label>Business email
+            <input type="email" value={form.email} onChange={event => updateField('email', event.target.value)} placeholder="Enter business email address"/>
+          </label>
+          <label className="wide-field">Business address
+            <input type="text" value={form.address} onChange={event => updateField('address', event.target.value)} placeholder="Enter office or business address"/>
+          </label>
+          <label>City / Town
+            <input type="text" value={form.city} onChange={event => updateField('city', event.target.value)} placeholder="Enter city or town"/>
+          </label>
+          <label>State
+            <input type="text" value={form.state} onChange={event => updateField('state', event.target.value)} placeholder="Enter state"/>
+          </label>
+        </div>
+        <div className="form-footer"><button className="primary-small" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save business profile'}</button></div>
+      </>}
+    </form>
+    <div className="info-note"><CheckCircle2 size={18}/><span><strong>Your existing CRM records are safe.</strong> Saving this profile only updates the company contact details. It does not change invoices, collections, store records or user login accounts.</span></div>
+  </div>;
 }
 
 function SectionPlaceholder({ page, isAdmin }) {
