@@ -1810,36 +1810,60 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
 
   useEffect(() => { loadProspects(); }, [isAdmin, userId]);
 
-  async function findStores() {
+  async function findStores(searchCenter = null) {
     const map = mapProvider === 'google' ? googleMapRef.current : mapRef.current;
     if (!map) return;
     setBusy(true);
     setSelectedPlace(null);
     setShowRegistration(false);
+    setNotice('');
     try {
-      const bounds = mapProvider === 'google' ? map.getBounds()?.toJSON() : map.getBounds();
-      if (!bounds) throw new Error('Map area is not ready yet. Please try again.');
-      const south = mapProvider === 'google' ? bounds.south : bounds.getSouth();
-      const west = mapProvider === 'google' ? bounds.west : bounds.getWest();
-      const north = mapProvider === 'google' ? bounds.north : bounds.getNorth();
-      const east = mapProvider === 'google' ? bounds.east : bounds.getEast();
-      const query = '[out:json][timeout:25];(nwr["shop"~"supermarket|convenience|general|department_store|mall|wholesale|kiosk"](' + south + ',' + west + ',' + north + ',' + east + ');nwr["amenity"~"marketplace"](' + south + ',' + west + ',' + north + ',' + east + '););out center tags;';
-      const response = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query));
-      if (!response.ok) throw new Error('The store search service is busy. Please try again shortly.');
-      const data = await response.json();
+      let south, west, north, east;
+      if (searchCenter && Number.isFinite(searchCenter.lat) && Number.isFinite(searchCenter.lon)) {
+        const radius = searchCenter.radius || 7000;
+        const latOffset = radius / 111320;
+        const lonOffset = radius / (111320 * Math.max(0.2, Math.cos(searchCenter.lat * Math.PI / 180)));
+        south = searchCenter.lat - latOffset;
+        north = searchCenter.lat + latOffset;
+        west = searchCenter.lon - lonOffset;
+        east = searchCenter.lon + lonOffset;
+      } else {
+        const bounds = mapProvider === 'google' ? map.getBounds()?.toJSON() : map.getBounds();
+        if (!bounds) throw new Error('Map area is not ready yet. Please try again.');
+        south = mapProvider === 'google' ? bounds.south : bounds.getSouth();
+        west = mapProvider === 'google' ? bounds.west : bounds.getWest();
+        north = mapProvider === 'google' ? bounds.north : bounds.getNorth();
+        east = mapProvider === 'google' ? bounds.east : bounds.getEast();
+      }
+      const box = '(' + south + ',' + west + ',' + north + ',' + east + ')';
+      const query = '[out:json][timeout:35];(nwr["shop"~"supermarket|convenience|general|department_store|mall|wholesale|kiosk|greengrocer|chemist|clothes|variety_store"]' + box + ';nwr["amenity"~"marketplace|market"]' + box + ';);out center tags;';
+      const endpoints = ['https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.nchc.org.tw/api/interpreter'];
+      let data = null;
+      let lastError = null;
+      for (const endpoint of endpoints) {
+        try {
+          const response = await fetch(endpoint + '?data=' + encodeURIComponent(query));
+          if (!response.ok) throw new Error('Store data server returned ' + response.status);
+          data = await response.json();
+          break;
+        } catch (error) { lastError = error; }
+      }
+      if (!data) throw new Error(lastError?.message || 'All free map store-search servers are temporarily unavailable. Please try again.');
       const places = (data.elements || []).map(item => ({
         id: item.type + '-' + item.id,
-        name: item.tags?.name || item.tags?.['name:en'] || item.tags?.brand || 'Unnamed shop',
+        name: item.tags?.name || item.tags?.['name:en'] || item.tags?.brand || item.tags?.operator || 'Unnamed shop',
         type: item.tags?.shop || item.tags?.amenity || 'retail',
-        lat: item.lat ?? item.center?.lat,
-        lon: item.lon ?? item.center?.lon,
+        lat: Number(item.lat ?? item.center?.lat),
+        lon: Number(item.lon ?? item.center?.lon),
         address: [item.tags?.['addr:street'], item.tags?.['addr:suburb'], item.tags?.['addr:city']].filter(Boolean).join(', '),
         city: item.tags?.['addr:city'] || item.tags?.['addr:town'] || item.tags?.['addr:suburb'] || ''
       })).filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lon));
       setPlaces(places);
       setPlaceCount(places.length);
-      setGpsMessage(places.length ? 'Select a map marker to view a discovered business.' : 'No mapped shops found in this map area. Try zooming out or moving the map.');
+      setGpsMessage(places.length ? 'Found ' + places.length + ' mapped businesses. Select a marker or a result below.' : 'No shops are recorded in OpenStreetMap for this area yet. Try a wider area or another town.');
     } catch (error) {
+      setPlaces([]);
+      setPlaceCount(0);
       setNotice(error.message || 'Unable to search for stores right now.');
     } finally {
       setBusy(false);
@@ -1862,16 +1886,24 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
 
   async function searchArea() {
     if (!searchText.trim() || !(mapProvider === 'google' ? googleMapRef.current : mapRef.current)) return;
-    setBusy(true);
+    setNotice('');
     try {
       const queryText = searchText.trim().toLowerCase().includes('edo') ? searchText.trim() + ', Nigeria' : searchText.trim() + ', Edo State, Nigeria';
       const response = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(queryText));
       if (!response.ok) throw new Error('Location search is temporarily unavailable.');
       const results = await response.json();
       if (!results.length) throw new Error('We could not find that location. Try a town or LGA in Edo State.');
-      if (mapProvider === 'google') googleMapRef.current?.setCenter({ lat: Number(results[0].lat), lng: Number(results[0].lon) }), googleMapRef.current?.setZoom(13); else mapRef.current?.setView([Number(results[0].lat), Number(results[0].lon)], 13);
-    } catch (error) { setNotice(error.message); }
-    finally { setBusy(false); }
+      const lat = Number(results[0].lat);
+      const lon = Number(results[0].lon);
+      if (mapProvider === 'google') {
+        googleMapRef.current?.setCenter({ lat, lng: lon });
+        googleMapRef.current?.setZoom(13);
+      } else {
+        mapRef.current?.setView([lat, lon], 13);
+      }
+      setGpsMessage('Area found. Searching for supermarkets and shops nearby…');
+      await findStores({ lat, lon, radius: 7000 });
+    } catch (error) { setNotice(error.message || 'Could not search this area.'); }
   }
 
   async function submitProspect(event) {
@@ -1956,6 +1988,13 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
     </div>
     <div className="map-status"><span>{gpsMessage}</span><strong>{placeCount} mapped places found</strong></div>
     {mapProvider === 'google' && !googleKey ? <div className="store-finder-map map-key-placeholder">Add your free Google Maps Demo Key above to load Google Maps.</div> : <div ref={mapElement} className="store-finder-map" aria-label={mapProvider === 'google' ? 'Google map showing shops and supermarkets in Edo State' : 'OpenStreetMap showing shops and supermarkets in Edo State'}/> }
+    {places.length > 0 && <div className="map-results-list panel">
+      <div className="panel-heading"><div><h3>Nearby mapped stores</h3><p>{places.length} businesses found in this search area.</p></div></div>
+      <div className="map-results-items">{places.slice(0, 40).map(place => <button key={place.id} type="button" className="map-result-item" onClick={() => { setSelectedPlace(place); setShowRegistration(false); setForm(current => ({ ...current, store_name: place.name === 'Unnamed shop' ? '' : place.name, address: place.address || '', city: place.city || '', state: 'Edo' })); if (mapProvider === 'google') googleMapRef.current?.panTo({ lat: place.lat, lng: place.lon }); else mapRef.current?.setView([place.lat, place.lon], 16); }}>
+        <strong>{place.name}</strong><span>{place.type.replaceAll('_', ' ')}{place.address ? ' · ' + place.address : place.city ? ' · ' + place.city : ''}</span>
+      </button>)}</div>
+      {places.length > 40 && <small>Showing the first 40 results. Zoom in or search a smaller area to narrow the list.</small>}
+    </div>}
     {selectedPlace && <div className="map-place-card"><div><strong>{selectedPlace.name}</strong><span>{selectedPlace.type.replaceAll('_', ' ')}{selectedPlace.address ? ' · ' + selectedPlace.address : ''}</span><small>Coordinates: {selectedPlace.lat.toFixed(5)}, {selectedPlace.lon.toFixed(5)}</small></div><div className="map-place-actions"><a className="secondary-btn" href={routeUrl} target="_blank" rel="noreferrer">Open directions</a><button className="primary-small" type="button" onClick={() => setShowRegistration(value => !value)}>{showRegistration ? 'Close form' : 'Add to CRM'}</button></div></div>}
     {selectedPlace && showRegistration && <form className="store-prospect-form panel" onSubmit={submitProspect}>
       <div className="panel-heading"><div><h2>Submit new store</h2><p>Check the details before sending this store for admin review.</p></div></div>
