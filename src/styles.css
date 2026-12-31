@@ -317,3 +317,25 @@
 .collection-balance-card button{margin-top:4px;padding:0;border:0;background:transparent;color:#236343;font-size:12px;text-decoration:underline;cursor:pointer}
 .collection-payment-entry>label{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0}
 @media(max-width:640px){.collection-payment-entry{grid-template-columns:minmax(0,1fr)}.collection-balance-card strong{font-size:20px}}
+
+
+/* One shared payment-entry table for all registered stores */
+.collection-editor-panel { overflow: hidden; }
+.collection-editor-scroll { margin-top: 4px; }
+.collection-entry-table { min-width: 900px; width: 100%; border-collapse: separate; border-spacing: 0; }
+.collection-entry-table th { white-space: nowrap; font-size: 12px; color: var(--muted, #64748b); }
+.collection-entry-table td { vertical-align: middle; min-width: 130px; }
+.collection-entry-table td:first-child { min-width: 210px; }
+.collection-entry-table td:nth-child(2) { min-width: 175px; }
+.collection-entry-table input, .collection-entry-table select { width: 100%; min-width: 125px; min-height: 42px; }
+.collection-editor-balance { display: flex; flex-direction: column; gap: 4px; white-space: nowrap; }
+.collection-editor-balance strong { font-size: 15px; }
+.collection-editor-balance small { color: var(--muted, #64748b); }
+.collection-editor-notes { display: flex; flex-direction: column; gap: 7px; margin-top: 14px; max-width: 520px; font-size: 13px; font-weight: 600; }
+.collection-editor-notes input { width: 100%; min-height: 42px; }
+@media (max-width: 640px) {
+  .collection-editor-panel { padding: 14px; }
+  .collection-editor-scroll { margin-left: -2px; margin-right: -2px; }
+  .collection-entry-table { min-width: 900px; }
+  .collection-editor-notes { max-width: none; }
+}
