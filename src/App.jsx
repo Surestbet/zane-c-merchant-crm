@@ -9,6 +9,15 @@ import {
   Wallet, X, Target, TrendingUp, PhoneCall, FileText, Trophy, ShieldCheck
 } from 'lucide-react';
 
+const VAPID_PUBLIC_KEY = 'BE-GwyPCjjpn64Zw3c5SHqMcTOsIW6nBm-mfAbMixDNxSNcLm_cKJ1QRKmI0KcqfBT1JsrCcwjrh7a6HHMvt8os';
+
+function urlBase64ToUint8Array(value) {
+  const padding = '='.repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
+}
+
 const navItems = [
   ['Overview', LayoutDashboard], ['Store Finder', MapPinned], ['Stores', Store], ['Excel Import', ArrowDownToLine], ['Sales & Invoices', ClipboardList],
   ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Store Account Statement', FileText], ['Quarterly Store Ranking', Trophy], ['Representatives', Users], ['Representative Performance', Activity], ['Representative Activity & Visits', ClipboardList], ['Activities', Activity],
@@ -39,6 +48,7 @@ export default function App() {
   const [monthlyTarget, setMonthlyTarget] = useState(0);
   const [monthlySales, setMonthlySales] = useState(0);
   const [savingTarget, setSavingTarget] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -155,6 +165,42 @@ export default function App() {
     setAvatarBusy(false);
   }
 
+  async function enablePushNotifications() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      setNotice('Push notifications are not supported by this browser. Try Chrome on Android.');
+      return;
+    }
+    setPushBusy(true);
+    setNotice('');
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('Please allow notifications in your browser settings.');
+      const registration = await navigator.serviceWorker.register(import.meta.env.BASE_URL + 'service-worker.js');
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+        });
+      }
+      const json = subscription.toJSON();
+      const { error } = await supabase.from('push_subscriptions').upsert({
+        user_id: session.user.id,
+        endpoint: json.endpoint,
+        p256dh: json.keys?.p256dh,
+        auth: json.keys?.auth,
+        user_agent: navigator.userAgent,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'endpoint' });
+      if (error) throw error;
+      setNotice('Phone push notifications are enabled on this device.');
+    } catch (error) {
+      setNotice(error?.message || 'Could not enable push notifications.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
   async function signOut() { await supabase.auth.signOut(); }
 
   if (!supabase) return <SetupScreen />;
@@ -173,7 +219,7 @@ export default function App() {
       </aside>
       {mobileMenu && <button className="scrim" onClick={() => setMobileMenu(false)} aria-label="Close menu"/>}
       <main className="main-area">
-        <header className="topbar"><button className="menu-toggle" onClick={() => setMobileMenu(true)}><Menu/></button><div className="breadcrumb">ZANE C MERCHANT <span>/</span> {page}</div><div className="topbar-right"><span className="role-pill">{isAdmin ? 'ADMIN' : 'REPRESENTATIVE'}</span><button type="button" className="header-avatar-button" onClick={() => avatarInputRef.current?.click()} title="Upload or change profile picture" disabled={avatarBusy}>
+        <header className="topbar"><button className="menu-toggle" onClick={() => setMobileMenu(true)}><Menu/></button><div className="breadcrumb">ZANE C MERCHANT <span>/</span> {page}</div><div className="topbar-right"><span className="role-pill">{isAdmin ? 'ADMIN' : 'REPRESENTATIVE'}</span><button type="button" className="push-enable-btn" onClick={enablePushNotifications} disabled={pushBusy}>{pushBusy ? 'Enabling…' : 'Enable alerts'}</button><button type="button" className="header-avatar-button" onClick={() => avatarInputRef.current?.click()} title="Upload or change profile picture" disabled={avatarBusy}>
           {profile.avatar_url ? <img className="avatar small avatar-image" src={profile.avatar_url} alt="Profile"/> : <span className="avatar small">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</span>}
           <span className="avatar-edit-mark">{avatarBusy ? '…' : '＋'}</span>
         </button>
