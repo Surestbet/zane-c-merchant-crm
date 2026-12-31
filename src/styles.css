@@ -339,15 +339,3 @@
   .collection-entry-table { min-width: 900px; }
   .collection-editor-notes { max-width: none; }
 }
-
-
-/* Shared Collections payment editor: one editor serves every registered store */
-.collection-editor-panel{margin-bottom:18px;padding:0}
-.collection-editor-panel .invoice-inline-edit-form{border:0;border-radius:12px;background:#fbfdfb}
-.collection-editor-panel .store-form-grid select{display:block;width:100%;margin-top:6px;min-height:42px;border:1px solid #dfe8e2;border-radius:7px;padding:10px 11px;font-size:11px;outline:none;background:#fff;color:#243b30}
-.collection-editor-panel .store-form-grid select:focus{border-color:#3e765c;box-shadow:0 0 0 3px #3e765c18}
-.collection-editor-panel .collection-payment-entry{grid-column:1/-1}
-.collection-editor-panel .collection-balance-card{min-height:86px}
-.collection-editor-panel .collection-payment-entry>label input{display:block;width:100%;margin-top:6px;min-height:42px;border:1px solid #dfe8e2;border-radius:7px;padding:10px 11px;font-size:13px;outline:none;background:#fff;color:#243b30}
-.collection-editor-panel .collection-payment-entry>label input:focus{border-color:#3e765c;box-shadow:0 0 0 3px #3e765c18}
-@media(max-width:640px){.collection-editor-panel .store-form-grid{grid-template-columns:1fr;padding:14px 12px}.collection-editor-panel .collection-payment-entry{grid-template-columns:minmax(0,1fr)}.collection-editor-panel .form-footer{padding:0 12px 14px}}
