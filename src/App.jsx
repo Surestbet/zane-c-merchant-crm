@@ -1859,8 +1859,7 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
   }
 
-  async function searchArea(event) {
-    event.preventDefault();
+  async function searchArea() {
     if (!searchText.trim() || !(mapProvider === 'google' ? googleMapRef.current : mapRef.current)) return;
     setBusy(true);
     try {
@@ -1946,7 +1945,7 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
     <div className="map-provider-switch"><button type="button" className={mapProvider === 'osm' ? 'active' : ''} onClick={() => { setMapProvider('osm'); setSelectedPlace(null); }}>OpenStreetMap</button><button type="button" className={mapProvider === 'google' ? 'active' : ''} onClick={() => { setMapProvider('google'); setSelectedPlace(null); }}>Google Maps Demo</button></div>
     {mapProvider === 'google' && <div className="google-demo-key panel"><div><strong>Google Maps Demo Key</strong><p>Paste the free key from Google to enable the interactive Google map on this device.</p></div><form onSubmit={event => { event.preventDefault(); const key = googleKeyDraft.trim(); if (!key) return; try { localStorage.setItem('zane_google_maps_demo_key', key); } catch {} setGoogleKey(key); setGoogleKeyDraft(''); setNotice('Google Maps Demo Key saved on this device.'); }}><input aria-label="Google Maps Demo Key" value={googleKeyDraft} onChange={event => setGoogleKeyDraft(event.target.value)} placeholder={googleKey ? 'Enter a replacement key' : 'Paste your Google Demo Key'} /><button className="primary-small" type="submit">Save key</button>{googleKey && <button className="secondary-btn" type="button" onClick={() => { try { localStorage.removeItem('zane_google_maps_demo_key'); } catch {} setGoogleKey(''); setGoogleKeyDraft(''); }}>Remove key</button>}</form><small><a href="https://mapsplatform.google.com/maps-demo-key/" target="_blank" rel="noreferrer">Get a free Google Maps Demo Key</a> · No billing account or credit card required. Demo limits apply.</small></div>}
     <div className="store-finder-toolbar">
-      <form className="map-search-form" onSubmit={searchArea}><input value={searchText} onChange={e => setSearchText(e.target.value)} placeholder="Search a town, LGA or area in Edo State"/><button className="secondary-btn" type="submit" disabled={busy}><Search size={16}/> Search area</button></form>
+      <div className="map-search-form" role="search"><input type="text" inputMode="search" autoComplete="off" aria-label="Town, LGA or area to search" value={searchText} onChange={e => setSearchText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); searchArea(); } }} placeholder="Type a town, LGA or area in Edo State"/><button className="secondary-btn" type="button" onClick={() => searchArea()} disabled={busy || !searchText.trim()}><Search size={16}/> Search area</button></div>
       <button className="secondary-btn" type="button" onClick={locateMe} disabled={gpsBusy}><LocateFixed size={16}/>{gpsBusy ? 'Locating…' : 'My GPS location'}</button>
       <button className="primary-small" type="button" onClick={findStores} disabled={!mapReady || busy}>{busy ? 'Searching…' : 'Find stores on map'}</button>
     </div>
