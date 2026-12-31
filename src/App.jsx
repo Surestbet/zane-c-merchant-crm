@@ -467,6 +467,7 @@ function CollectionsManager({ isAdmin, setNotice }) {
   const [search, setSearch] = useState('');
   const [form, setForm] = useState(blank);
   const [editingId, setEditingId] = useState(null);
+  const [editingOriginalAmount, setEditingOriginalAmount] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dateEdits, setDateEdits] = useState({});
@@ -480,19 +481,19 @@ function CollectionsManager({ isAdmin, setNotice }) {
       supabase.from('stores').select('id,store_name').order('store_name'),
       supabase.from('invoice_financial_report').select('store_id,outstanding')
     ]);
-    // Load stores independently so a payment-history error cannot hide the dropdown.
     if (storeResult.error) {
       setStores([]);
       setNotice('Could not load registered stores: ' + storeResult.error.message);
-    } else {
-      setStores(storeResult.data || []);
-    }
+    } else setStores(storeResult.data || []);
+
     if (balanceResult.error) {
       setStoreBalances({});
       setNotice('Store balances could not be loaded: ' + balanceResult.error.message);
     } else {
       const balances = {};
-      for (const invoice of (balanceResult.data || [])) balances[invoice.store_id] = (balances[invoice.store_id] || 0) + Number(invoice.outstanding || 0);
+      for (const invoice of (balanceResult.data || [])) {
+        balances[invoice.store_id] = (balances[invoice.store_id] || 0) + Number(invoice.outstanding || 0);
+      }
       setStoreBalances(balances);
     }
 
@@ -504,7 +505,8 @@ function CollectionsManager({ isAdmin, setNotice }) {
       for (const payment of (paymentResult.data || [])) {
         const key = payment.receipt_group || payment.id;
         if (!grouped.has(key)) grouped.set(key, {
-          id: key, receipt_group: payment.receipt_group, store_name: payment.sales_invoices?.stores?.store_name || 'Store',
+          id: key, receipt_group: payment.receipt_group,
+          store_name: payment.sales_invoices?.stores?.store_name || 'Store',
           payment_date: payment.payment_date, method: payment.method, reference: payment.reference,
           notes: payment.notes, amount: 0, invoice_names: [], allocation_ids: []
         });
@@ -513,15 +515,23 @@ function CollectionsManager({ isAdmin, setNotice }) {
         group.invoice_names.push(payment.sales_invoices?.invoice_number || 'Unnumbered invoice');
         group.allocation_ids.push(payment.id);
       }
-      setRows(Array.from(grouped.values()).sort((a,b) => String(b.payment_date || '').localeCompare(String(a.payment_date || ''))));
+      setRows(Array.from(grouped.values()).sort((a, b) => String(b.payment_date || '').localeCompare(String(a.payment_date || ''))));
     }
     setBusy(false);
   }
 
   useEffect(() => { loadCollections(); }, []);
 
+  function closeEditor() {
+    setShowForm(false);
+    setEditingId(null);
+    setEditingOriginalAmount(0);
+    setForm(blank);
+  }
+
   function startNew() {
     setEditingId(null);
+    setEditingOriginalAmount(0);
     setForm({ ...blank, payment_date: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }) });
     setShowForm(true);
     setNotice('');
@@ -532,8 +542,9 @@ function CollectionsManager({ isAdmin, setNotice }) {
       setNotice('This is an older invoice-linked payment. Delete it and record it again by store if you need to change it.');
       return;
     }
+    const matchingStore = stores.find(store => store.store_name === row.store_name);
     setEditingId(row.receipt_group);
-    const matchingStore = stores.find(s => s.store_name === row.store_name);
+    setEditingOriginalAmount(Number(row.amount || 0));
     setForm({
       store_id: matchingStore?.id || '',
       amount: String(row.amount),
@@ -546,14 +557,16 @@ function CollectionsManager({ isAdmin, setNotice }) {
     setNotice('');
   }
 
-  async function savePayment(e) {
-    e.preventDefault();
+  async function savePayment(event) {
+    event.preventDefault();
     if (!isAdmin) return;
     if (!form.store_id) { setNotice('Please select the store making this payment.'); return; }
     if (!(Number(form.amount) > 0)) { setNotice('Enter a payment amount greater than zero.'); return; }
+    if (!form.payment_date) { setNotice('Please select the payment date.'); return; }
     setBusy(true);
     setNotice('');
-    const { data, error } = await supabase.rpc('record_store_payment', {
+    const wasEditing = Boolean(editingId);
+    const { error } = await supabase.rpc('record_store_payment', {
       p_store_id: form.store_id,
       p_amount: Number(form.amount),
       p_payment_date: form.payment_date,
@@ -567,11 +580,11 @@ function CollectionsManager({ isAdmin, setNotice }) {
       setBusy(false);
       return;
     }
-    setShowForm(false);
-    setEditingId(null);
-    setForm(blank);
+    closeEditor();
     await loadCollections();
-    setNotice(editingId ? 'Store payment updated and reallocated to the oldest outstanding invoices.' : 'Payment recorded. It was automatically allocated to the store’s oldest outstanding invoices.');
+    setNotice(wasEditing
+      ? 'Store payment updated and reallocated to the oldest outstanding invoices.'
+      : 'Payment recorded. It was automatically allocated to the store’s oldest outstanding invoices.');
   }
 
   async function saveImportedPaymentDate(row) {
@@ -594,66 +607,62 @@ function CollectionsManager({ isAdmin, setNotice }) {
       ? await supabase.from('collections').delete().eq('receipt_group', row.receipt_group)
       : await supabase.from('collections').delete().eq('id', row.id);
     if (result.error) setNotice(result.error.message);
-    else {
-      setNotice('Payment deleted. Invoice balances recalculated.');
-      await loadCollections();
-    }
+    else { setNotice('Payment deleted. Invoice balances recalculated.'); await loadCollections(); }
     setBusy(false);
   }
 
   const selectedStore = stores.find(store => store.id === form.store_id);
-  function renderPayingStoreFields() {
-    return <>
-      <label className="wide-field">Paying Store *
-        <select required value={form.store_id} onChange={event => setForm(current => ({ ...current, store_id: event.target.value, amount: '' }))}>
-          <option value="">Select a registered store…</option>
-          {stores.map(store => <option key={store.id} value={store.id}>{store.store_name}</option>)}
-        </select>
-      </label>
-      {selectedStore && <div className="collection-payment-entry wide-field">
-        <div className="collection-balance-card">
-          <small>Outstanding balance</small>
-          <strong>{money(storeBalances[selectedStore.id] || 0)}</strong>
-          <span>{selectedStore.store_name}</span>
-        </div>
-        <label>Amount paid (₦) *
-          <input type="number" min="0.01" step="0.01" required value={form.amount} onChange={e => setForm({...form,amount:e.target.value})} placeholder="Enter amount paid"/>
-        </label>
-      </div>}
-    </>;
-  }
-
-  const filtered = rows.filter(r => [
-    r.store_name, r.reference, r.method, r.payment_date, ...r.invoice_names
-  ].some(v => String(v || '').toLowerCase().includes(search.toLowerCase())));
+  const selectedOutstanding = selectedStore
+    ? Math.max(0, Number(storeBalances[selectedStore.id] || 0) + (editingId ? editingOriginalAmount : 0))
+    : 0;
+  const filtered = rows.filter(row =>
+    [row.store_name, row.reference, row.method, row.payment_date, ...row.invoice_names]
+      .some(value => String(value || '').toLowerCase().includes(search.toLowerCase()))
+  );
   const total = filtered.reduce((sum, row) => sum + Number(row.amount || 0), 0);
 
   return <div className="stores-workspace">
     <div className="section-title">
-      <div><h2>Customer collections</h2><p>{isAdmin ? 'Record a payment using the store name. The CRM allocates it to the oldest unpaid invoices first.' : 'View payments recorded for your assigned stores.'}</p></div>
+      <div><h2>Customer collections</h2><p>{isAdmin ? 'Record a payment for any registered store. The CRM allocates it to the oldest unpaid invoices first.' : 'View payments recorded for your assigned stores.'}</p></div>
       <div className="store-actions"><button className="secondary-btn" onClick={loadCollections}>Refresh</button>{isAdmin && <button className="primary-small" onClick={startNew}><Plus size={15}/> Record payment</button>}</div>
     </div>
-    {showForm && isAdmin && <form className="panel store-form" onSubmit={savePayment}>
-      <div className="panel-heading"><div><h2>{editingId ? 'Edit store payment' : 'Record store payment'}</h2><p>Choose a registered store. The system will settle its oldest outstanding invoice first.</p></div><button type="button" className="icon-btn" onClick={() => setShowForm(false)}><X size={18}/></button></div>
-      <div className="store-form-grid">
-        {renderPayingStoreFields()}
-        <label>Payment date *<input type="date" required value={form.payment_date} onChange={e => setForm({...form,payment_date:e.target.value})}/></label>
-        <label>Payment method<select value={form.method} onChange={e => setForm({...form,method:e.target.value})}><option>Bank transfer</option><option>Cash</option><option>POS</option><option>Cheque</option><option>Other</option></select></label>
-        <label>Payment reference<input value={form.reference} onChange={e => setForm({...form,reference:e.target.value})} placeholder="Transfer / receipt reference"/></label>
-        <label className="wide-field">Notes<input value={form.notes} onChange={e => setForm({...form,notes:e.target.value})} placeholder="Optional notes"/></label>
+    {showForm && isAdmin && <form className="panel store-form collection-editor-panel" onSubmit={savePayment}>
+      <div className="panel-heading">
+        <div><h2>{editingId ? 'Edit payment' : 'Payment entry'}</h2><p>Use this one payment table for every registered store.</p></div>
+        <button type="button" className="icon-btn" onClick={closeEditor}><X size={18}/></button>
       </div>
-      <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save payment'}</button></div>
+      <div className="table-scroll collection-editor-scroll">
+        <table className="collection-entry-table">
+          <thead><tr><th>Paying Store</th><th>Outstanding Balance</th><th>Amount Paid (₦)</th><th>Payment Date</th><th>Payment Method</th><th>Reference</th></tr></thead>
+          <tbody><tr>
+            <td><select aria-label="Paying Store" required value={form.store_id} onChange={event => setForm(current => ({ ...current, store_id: event.target.value, amount: '' }))}>
+              <option value="">Select a registered store</option>
+              {stores.map(store => <option key={store.id} value={store.id}>{store.store_name}</option>)}
+            </select></td>
+            <td><div className="collection-editor-balance"><strong>{selectedStore ? money(selectedOutstanding) : '—'}</strong><small>{selectedStore ? selectedStore.store_name : 'Select a store first'}</small></div></td>
+            <td><input aria-label="Amount paid" type="number" min="0.01" step="0.01" required disabled={!selectedStore} value={form.amount} onChange={event => setForm(current => ({ ...current, amount: event.target.value }))} placeholder="Enter amount"/></td>
+            <td><input aria-label="Payment date" type="date" required value={form.payment_date} onChange={event => setForm(current => ({ ...current, payment_date: event.target.value }))}/></td>
+            <td><select aria-label="Payment method" value={form.method} onChange={event => setForm(current => ({ ...current, method: event.target.value }))}><option>Bank transfer</option><option>Cash</option><option>POS</option><option>Cheque</option><option>Other</option></select></td>
+            <td><input aria-label="Payment reference" value={form.reference} onChange={event => setForm(current => ({ ...current, reference: event.target.value }))} placeholder="Transfer / receipt reference"/></td>
+          </tr></tbody>
+        </table>
+      </div>
+      <label className="collection-editor-notes">Notes (optional)<input value={form.notes} onChange={event => setForm(current => ({ ...current, notes: event.target.value }))} placeholder="Add payment notes"/></label>
+      <div className="form-footer"><button type="button" className="secondary-btn" onClick={closeEditor}>Cancel</button><button className="primary-small" disabled={busy || !selectedStore}>{busy ? 'Saving…' : editingId ? 'Update payment' : 'Save payment'}</button></div>
     </form>}
     <div className="panel">
       <div className="panel-heading"><div><h2>Payment records</h2><p>Each receipt is shown once, even when it is split across several invoices.</p></div><span className="table-count">{filtered.length} payments</span></div>
-      <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search store, date or reference…"/></div>
-      {busy && rows.length === 0 ? <div className="empty-state">Loading payments…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Payment date</th><th>Store Name</th><th>Allocated invoices</th><th>Method / Reference</th><th className="right">Amount received</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(row => <Fragment key={row.id}><tr ><td>{row.payment_date || '—'}</td><td><strong>{row.store_name}</strong></td><td>{row.invoice_names.length} invoice(s)</td><td>{row.method || '—'}<br/><small>{row.reference || '—'}</small></td><td className="right amount">{money(row.amount)}</td>{isAdmin && <td><div className="row-actions">{row.receipt_group ? <button onClick={() => editPayment(row)}>{editingId === row.receipt_group ? 'Editing' : 'Edit'}</button> : <><input aria-label="Actual payment date" type="date" value={dateEdits[row.id] ?? row.payment_date ?? ''} onChange={e => setDateEdits(old => ({...old,[row.id]:e.target.value}))}/><button disabled={busy} onClick={() => saveImportedPaymentDate(row)}>Save date</button></>}<button className="danger-action" onClick={() => deletePayment(row)}>Delete</button></div></td>}</tr>}</Fragment>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Wallet size={23}/></div><strong>{search ? 'No matching payments' : 'No payments recorded yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Record payment to enter a customer collection.' : 'Payments for your assigned stores will appear here.'}</span></div>}
+      <div className="store-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search store, date or reference…"/></div>
+      {busy && rows.length === 0 ? <div className="empty-state">Loading payments…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Payment date</th><th>Store Name</th><th>Allocated invoices</th><th>Method / Reference</th><th className="right">Amount received</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(row => <tr key={row.id}>
+        <td>{row.payment_date || '—'}</td><td><strong>{row.store_name}</strong></td><td>{row.invoice_names.length} invoice(s)</td>
+        <td>{row.method || '—'}<br/><small>{row.reference || '—'}</small></td><td className="right amount">{money(row.amount)}</td>
+        {isAdmin && <td><div className="row-actions">{row.receipt_group ? <button onClick={() => editPayment(row)}>{editingId === row.receipt_group ? 'Editing' : 'Edit'}</button> : <><input aria-label="Actual payment date" type="date" value={dateEdits[row.id] ?? row.payment_date ?? ''} onChange={event => setDateEdits(old => ({ ...old, [row.id]: event.target.value }))}/><button disabled={busy} onClick={() => saveImportedPaymentDate(row)}>Save date</button></>}<button className="danger-action" onClick={() => deletePayment(row)}>Delete</button></div></td>}
+      </tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Wallet size={23}/></div><strong>{search ? 'No matching payments' : 'No payments recorded yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Record payment to enter a customer collection.' : 'Payments for your assigned stores will appear here.'}</span></div>}
       {filtered.length > 0 && <div className="collection-total"><span>Total in this list</span><strong>{money(total)}</strong></div>}
     </div>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Automatic payment allocation.</strong> A store payment is applied to its oldest unpaid invoice first, then to the next oldest invoice if money remains. Payments cannot exceed the store’s total outstanding balance.</span></div>
   </div>;
 }
-
 
 function StoreFinancialSummary({ setNotice }) {
   const [rows, setRows] = useState([]);
