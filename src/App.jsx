@@ -1712,7 +1712,7 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
   const [saving, setSaving] = useState(false);
   const [prospects, setProspects] = useState([]);
   const [reviewBusy, setReviewBusy] = useState('');
-  const [form, setForm] = useState({ store_name: '', contact_person: '', phone: '', email: '', address: '', city: '', lga: 'Edo', state: 'Edo' });
+  const [form, setForm] = useState({ store_name: '', contact_person: '', phone: '', email: '', address: '', city: '', lga: '', state: 'Edo' });
 
   useEffect(() => {
     let cancelled = false;
