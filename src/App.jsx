@@ -134,7 +134,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' && isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -878,6 +878,140 @@ function RepresentativePerformance({ setNotice }) {
   </div>;
 }
 
+
+
+function MyRepresentativePerformance({ userId, profile, setNotice }) {
+  const [stores, setStores] = useState([]);
+  const [invoices, setInvoices] = useState([]);
+  const [period, setPeriod] = useState('month');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function loadPerformance() {
+    setBusy(true);
+    setNotice('');
+    const { data: assignmentRows, error: assignmentError } = await supabase
+      .from('store_assignments')
+      .select('store_id')
+      .eq('representative_id', userId)
+      .eq('active', true);
+    if (assignmentError) {
+      setNotice(assignmentError.message);
+      setBusy(false);
+      return;
+    }
+    const storeIds = [...new Set((assignmentRows || []).map(row => row.store_id).filter(Boolean))];
+    if (!storeIds.length) {
+      setStores([]);
+      setInvoices([]);
+      setBusy(false);
+      return;
+    }
+    const [storeResult, invoiceResult] = await Promise.all([
+      supabase.from('stores')
+        .select('id,store_name,address,city,lga,state,phone,contact_person,active')
+        .in('id', storeIds)
+        .order('store_name'),
+      (() => {
+        let query = supabase.from('invoice_financial_report')
+          .select('invoice_id,store_id,invoice_number,supplied_date,due_date,target,invoice_amount,total_collected,outstanding,overdue_amount,days_overdue,is_opening_balance,report_period')
+          .in('store_id', storeIds);
+        const today = new Date();
+        const localDate = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+        if (period === 'today') query = query.eq('supplied_date', localDate(today));
+        if (period === 'month') {
+          const start = new Date(today.getFullYear(), today.getMonth(), 1);
+          query = query.gte('supplied_date', localDate(start)).lte('supplied_date', localDate(today));
+        }
+        if (period === 'custom') {
+          if (fromDate) query = query.gte('supplied_date', fromDate);
+          if (toDate) query = query.lte('supplied_date', toDate);
+        }
+        return query;
+      })()
+    ]);
+    const errors = [storeResult.error, invoiceResult.error].filter(Boolean);
+    if (errors.length) setNotice(errors.map(error => error.message).join(' · '));
+    else {
+      setStores(storeResult.data || []);
+      setInvoices(invoiceResult.data || []);
+    }
+    setBusy(false);
+  }
+
+  useEffect(() => { loadPerformance(); }, [userId, period, fromDate, toDate]);
+
+  const totals = useMemo(() => invoices.reduce((sum, row) => ({
+    count: sum.count + 1,
+    target: sum.target + Number(row.target || 0),
+    sales: sum.sales + Number(row.invoice_amount || 0),
+    collections: sum.collections + Number(row.total_collected || 0),
+    outstanding: sum.outstanding + Number(row.outstanding || 0),
+    overdue: sum.overdue + Number(row.overdue_amount || 0)
+  }), { count: 0, target: 0, sales: 0, collections: 0, outstanding: 0, overdue: 0 }), [invoices]);
+
+  const storePerformance = useMemo(() => {
+    const byStore = new Map();
+    for (const store of stores) byStore.set(store.id, {
+      store, invoice_count: 0, target: 0, sales: 0, collections: 0, outstanding: 0, overdue: 0
+    });
+    for (const row of invoices) {
+      const item = byStore.get(row.store_id);
+      if (!item) continue;
+      item.invoice_count += 1;
+      item.target += Number(row.target || 0);
+      item.sales += Number(row.invoice_amount || 0);
+      item.collections += Number(row.total_collected || 0);
+      item.outstanding += Number(row.outstanding || 0);
+      item.overdue += Number(row.overdue_amount || 0);
+    }
+    return [...byStore.values()].sort((a,b) => a.store.store_name.localeCompare(b.store.store_name));
+  }, [stores, invoices]);
+
+  return <div className="rep-dashboard">
+    <div className="rep-dashboard-head">
+      <div>
+        <div className="rep-eyebrow">YOUR SALES RESULTS</div>
+        <h2>My Representative Performance</h2>
+        <p>Welcome, {profile.full_name || 'Representative'}. Track results from the stores assigned to you.</p>
+      </div>
+      <button className="rep-refresh" onClick={loadPerformance} disabled={busy}><Activity size={16}/>{busy ? 'Updating…' : 'Refresh data'}</button>
+    </div>
+    <div className="rep-period-filter">
+      <div className="rep-period-options">
+        {['today','month','all','custom'].map(value => <button key={value} type="button" className={period === value ? 'active' : ''} onClick={() => setPeriod(value)}>{value === 'today' ? 'Today' : value === 'month' ? 'This month' : value === 'all' ? 'All time' : 'Custom range'}</button>)}
+      </div>
+      {period === 'custom' && <div className="rep-date-range">
+        <label>From <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)}/></label>
+        <label>To <input type="date" value={toDate} onChange={e => setToDate(e.target.value)}/></label>
+      </div>}
+    </div>
+    <div className="rep-kpi-grid">
+      <article className="rep-kpi rep-kpi-sales"><div className="rep-kpi-top"><span>Sales achieved</span><span className="rep-kpi-icon"><TrendingUp size={19}/></span></div><strong>{money(totals.sales)}</strong><small>{totals.count} invoices in selected period</small></article>
+      <article className="rep-kpi"><div className="rep-kpi-top"><span>Collections received</span><span className="rep-kpi-icon"><Wallet size={19}/></span></div><strong>{money(totals.collections)}</strong><small>Payments allocated to these invoices</small></article>
+      <article className="rep-kpi"><div className="rep-kpi-top"><span>Outstanding balance</span><span className="rep-kpi-icon"><CreditCard size={19}/></span></div><strong>{money(totals.outstanding)}</strong><small>Unpaid balances on selected invoices</small></article>
+      <article className="rep-kpi rep-kpi-alert"><div className="rep-kpi-top"><span>Overdue balance</span><span className="rep-kpi-icon"><AlertCircle size={19}/></span></div><strong>{money(totals.overdue)}</strong><small>Past-due unpaid balances</small></article>
+    </div>
+    <div className="rep-overview-strip">
+      <div><span className="rep-strip-icon"><Store size={17}/></span><span><small>Assigned stores</small><strong>{stores.length}</strong></span></div>
+      <div><span className="rep-strip-icon"><Target size={17}/></span><span><small>Sales target</small><strong>{money(totals.target)}</strong></span></div>
+      <div><span className="rep-strip-icon"><TrendingUp size={17}/></span><span><small>Target achievement</small><strong>{totals.target > 0 ? (totals.sales / totals.target * 100).toFixed(1)+'%' : '—'}</strong></span></div>
+      <div><span className="rep-strip-icon"><ClipboardList size={17}/></span><span><small>Invoices</small><strong>{totals.count}</strong></span></div>
+    </div>
+    <div className="rep-team-panel">
+      <div className="rep-team-heading"><div><h3>My assigned stores</h3><p>Financial performance for each store currently assigned to your account.</p></div><span className="rep-count">{stores.length} stores</span></div>
+      {busy && !stores.length ? <div className="empty-state">Loading your performance…</div> : storePerformance.length ? <div className="rep-team-list">
+        {storePerformance.map(item => <section className="rep-person-card" key={item.store.id}>
+          <div className="rep-person-head"><div className="rep-person-identity"><div className="rep-person-avatar"><Store size={19}/></div><div><h4>{item.store.store_name}</h4><p>{[item.store.city,item.store.lga,item.store.state].filter(Boolean).join(', ') || item.store.address || 'Location not added'}</p></div></div><div className="rep-assigned-count"><strong>{item.invoice_count}</strong><span>Invoices</span></div></div>
+          <div className="rep-person-kpis"><div><small>Sales</small><strong>{money(item.sales)}</strong></div><div><small>Collections</small><strong>{money(item.collections)}</strong></div><div><small>Outstanding</small><strong>{money(item.outstanding)}</strong></div><div><small>Overdue</small><strong className={item.overdue > 0 ? 'rep-danger-text' : ''}>{money(item.overdue)}</strong></div></div>
+          <div className="rep-achievement"><div><span>Target achievement</span><strong>{item.target > 0 ? (item.sales/item.target*100).toFixed(1)+'%' : 'No target set'}</strong></div><div className="rep-progress-track"><span style={{width: Math.min(item.target > 0 ? item.sales/item.target*100 : 0,100)+'%'}}/></div><small>{money(item.sales)} achieved of {money(item.target)} target</small></div>
+        </section>)}
+      </div> : <div className="empty-state"><Store size={24}/><strong>No assigned stores yet</strong><span>Your administrator has not assigned any active stores to your account.</span></div>}
+    </div>
+    <div className="rep-dashboard-note"><CheckCircle2 size={17}/><span>Only active stores assigned to your representative account are shown. Financial figures come from the CRM invoice and payment records. The date filter applies to invoice supply dates.</span></div>
+  </div>;
+}
 
 function RepresentativesManager({ setNotice }) {
   const [reps, setReps] = useState([]);
