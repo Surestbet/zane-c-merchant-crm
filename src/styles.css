@@ -280,3 +280,16 @@
 .map-search-panel input#store-finder-location-input:focus{outline:3px solid #3e765c;outline-offset:1px;border-color:#3e765c}
 .map-search-panel button{min-height:52px;white-space:nowrap}
 @media(max-width:640px){.map-search-panel{grid-template-columns:minmax(0,1fr);gap:8px;padding:11px}.map-search-panel button{width:100%;justify-content:center}.store-finder-toolbar{display:grid;grid-template-columns:1fr 1fr}}
+
+
+/* Store Finder nearby discovery results */
+.map-results-list{padding:14px;display:flex;flex-direction:column;gap:10px}
+.map-results-list .panel-heading{padding:0}
+.map-results-list .panel-heading h3{margin:0;color:#173a30;font-size:14px}
+.map-results-list .panel-heading p{margin:4px 0 0;color:#718079;font-size:11px}
+.map-results-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:320px;overflow:auto}
+.map-result-item{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;text-align:left;padding:10px;border:1px solid #e2e9e4;border-radius:9px;background:#fff;cursor:pointer}
+.map-result-item strong{font-size:12px;color:#173a30;overflow-wrap:anywhere}
+.map-result-item span{font-size:10px;color:#718079;overflow-wrap:anywhere}
+.map-results-list>small{font-size:10px;color:#718079}
+@media(max-width:640px){.map-results-items{grid-template-columns:1fr;max-height:280px}}
