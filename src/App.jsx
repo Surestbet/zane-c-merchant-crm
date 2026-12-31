@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
+import * as XLSX from 'xlsx';
 import ExcelImportManager from './ExcelImportManager.jsx';
 import {
   Activity, AlertCircle, ArrowDownToLine, Building2, CalendarDays, MapPinned, LocateFixed,
@@ -10,7 +11,7 @@ import {
 
 const navItems = [
   ['Overview', LayoutDashboard], ['Store Finder', MapPinned], ['Stores', Store], ['Excel Import', ArrowDownToLine], ['Sales & Invoices', ClipboardList],
-  ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Representatives', Users], ['Representative Performance', Activity], ['Representative Activity & Visits', ClipboardList], ['Activities', Activity],
+  ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Store Account Statement', FileText], ['Representatives', Users], ['Representative Performance', Activity], ['Representative Activity & Visits', ClipboardList], ['Activities', Activity],
   ['Team Chat', MessageCircle], ['Settings', Settings]
 ];
 
@@ -181,7 +182,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -718,6 +719,213 @@ function CollectionsManager({ isAdmin, setNotice }) {
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Automatic payment allocation.</strong> A store payment is applied to its oldest unpaid invoice first, then to the next oldest invoice if money remains. Payments cannot exceed the store’s total outstanding balance.</span></div>
   </div>;
 }
+
+
+
+function StoreAccountStatement({ isAdmin, userId, setNotice }) {
+  const lagosToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+  const currentYear = Number(lagosToday.slice(0, 4));
+  const currentMonth = lagosToday.slice(0, 7);
+  const [stores, setStores] = useState([]);
+  const [selectedStoreId, setSelectedStoreId] = useState('');
+  const [storeSearch, setStoreSearch] = useState('');
+  const [invoices, setInvoices] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [period, setPeriod] = useState('all');
+  const [selectedYear, setSelectedYear] = useState(String(currentYear));
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function loadStores() {
+    setBusy(true);
+    const { data, error } = await supabase.from('stores')
+      .select('id,store_name,city,lga,state,phone,address')
+      .order('store_name');
+    if (error) setNotice('Could not load stores: ' + error.message);
+    else {
+      const available = data || [];
+      setStores(available);
+      if (!selectedStoreId && available.length) setSelectedStoreId(available[0].id);
+      if (selectedStoreId && !available.some(store => store.id === selectedStoreId)) setSelectedStoreId('');
+    }
+    setBusy(false);
+  }
+
+  async function loadStatement() {
+    if (!selectedStoreId) {
+      setInvoices([]);
+      setPayments([]);
+      return;
+    }
+    setBusy(true);
+    setNotice('');
+    const { data: invoiceRows, error: invoiceError } = await supabase.from('sales_invoices')
+      .select('id,store_id,invoice_number,supplied_date,report_period,achievement,is_opening_balance,created_at')
+      .eq('store_id', selectedStoreId)
+      .order('supplied_date', { ascending: true });
+    if (invoiceError) {
+      setNotice('Could not load store invoices: ' + invoiceError.message);
+      setInvoices([]);
+      setPayments([]);
+      setBusy(false);
+      return;
+    }
+    const invoiceIds = (invoiceRows || []).map(row => row.id);
+    let paymentRows = [];
+    if (invoiceIds.length) {
+      const { data, error } = await supabase.from('collections')
+        .select('id,invoice_id,amount,payment_date,reference,method,notes,created_at')
+        .in('invoice_id', invoiceIds)
+        .order('payment_date', { ascending: true });
+      if (error) {
+        setNotice('Could not load store payments: ' + error.message);
+        setInvoices([]);
+        setPayments([]);
+        setBusy(false);
+        return;
+      }
+      paymentRows = data || [];
+    }
+    setInvoices(invoiceRows || []);
+    setPayments(paymentRows);
+    setBusy(false);
+  }
+
+  useEffect(() => { loadStores(); }, []);
+  useEffect(() => { loadStatement(); }, [selectedStoreId]);
+
+  const selectedStore = stores.find(store => store.id === selectedStoreId);
+  const allTransactions = useMemo(() => {
+    const invoiceTransactions = invoices.map(invoice => ({
+      id: 'invoice-' + invoice.id,
+      date: invoice.supplied_date || invoice.report_period || String(invoice.created_at || '').slice(0, 10),
+      type: invoice.is_opening_balance ? 'Opening balance' : 'Invoice',
+      reference: invoice.invoice_number || (invoice.is_opening_balance ? 'Brought-forward balance' : 'Unnumbered invoice'),
+      debit: Number(invoice.achievement || 0),
+      credit: 0,
+      notes: ''
+    }));
+    const paymentTransactions = payments.map(payment => ({
+      id: 'payment-' + payment.id,
+      date: payment.payment_date || String(payment.created_at || '').slice(0, 10),
+      type: 'Payment received',
+      reference: payment.reference || payment.method || 'Payment',
+      debit: 0,
+      credit: Number(payment.amount || 0),
+      notes: payment.notes || ''
+    }));
+    const combined = [...invoiceTransactions, ...paymentTransactions].sort((a, b) =>
+      String(a.date || '').localeCompare(String(b.date || '')) ||
+      (a.debit > 0 ? -1 : 1) ||
+      a.reference.localeCompare(b.reference)
+    );
+    let balance = 0;
+    return combined.map(row => {
+      balance += row.debit - row.credit;
+      return { ...row, balance };
+    });
+  }, [invoices, payments]);
+
+  const dateRange = useMemo(() => {
+    if (period === 'year') return { start: selectedYear + '-01-01', end: selectedYear + '-12-31' };
+    if (period === 'month') {
+      const [year, month] = selectedMonth.split('-').map(Number);
+      const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      return { start: selectedMonth + '-01', end: selectedMonth + '-' + String(lastDay).padStart(2, '0') };
+    }
+    if (period === 'custom') return { start: fromDate, end: toDate };
+    return { start: '', end: '' };
+  }, [period, selectedYear, selectedMonth, fromDate, toDate]);
+
+  const openingBalance = useMemo(() => {
+    if (!dateRange.start) return 0;
+    return allTransactions.filter(row => row.date && row.date < dateRange.start)
+      .reduce((sum, row) => sum + row.debit - row.credit, 0);
+  }, [allTransactions, dateRange.start]);
+
+  const visibleTransactions = useMemo(() => allTransactions.filter(row => {
+    if (dateRange.start && row.date && row.date < dateRange.start) return false;
+    if (dateRange.end && row.date && row.date > dateRange.end) return false;
+    return true;
+  }), [allTransactions, dateRange]);
+
+  const totals = visibleTransactions.reduce((sum, row) => ({
+    purchases: sum.purchases + row.debit,
+    payments: sum.payments + row.credit
+  }), { purchases: 0, payments: 0 });
+  const closingBalance = openingBalance + totals.purchases - totals.payments;
+  const years = [...new Set([currentYear, ...allTransactions.map(row => Number(String(row.date || '').slice(0, 4))).filter(year => year > 1900)])].sort((a,b) => b-a);
+  const filteredStores = stores.filter(store => [store.store_name,store.city,store.lga].some(value => String(value || '').toLowerCase().includes(storeSearch.toLowerCase())));
+
+  function exportExcel() {
+    if (!selectedStore) return;
+    const sheetRows = [
+      ['ZANE C MERCHANT ENTERPRISE'],
+      ['STORE ACCOUNT STATEMENT'],
+      ['Store', selectedStore.store_name],
+      ['Period', period === 'all' ? 'All time' : dateRange.start + ' to ' + dateRange.end],
+      ['Opening balance', openingBalance],
+      [],
+      ['Date', 'Transaction', 'Reference', 'Amount purchased (NGN)', 'Payment received (NGN)', 'Running balance (NGN)', 'Notes'],
+      ...visibleTransactions.map(row => [row.date || '—', row.type, row.reference, row.debit, row.credit, openingBalance + visibleTransactions.slice(0, visibleTransactions.indexOf(row) + 1).reduce((sum, item) => sum + item.debit - item.credit, 0), row.notes]),
+      [],
+      ['Total purchases', totals.purchases],
+      ['Total payments', totals.payments],
+      ['Closing balance', closingBalance]
+    ];
+    const sheet = XLSX.utils.aoa_to_sheet(sheetRows);
+    sheet['!cols'] = [{ wch: 16 },{ wch: 22 },{ wch: 28 },{ wch: 22 },{ wch: 22 },{ wch: 22 },{ wch: 32 }];
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, 'Account Statement');
+    const safeName = selectedStore.store_name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'store';
+    XLSX.writeFile(book, safeName + '-account-statement.xlsx');
+  }
+
+  return <div className="stores-workspace statement-workspace">
+    <div className="section-title statement-controls">
+      <div><h2>Store account statement</h2><p>Complete invoice and payment history with a running outstanding balance.</p></div>
+      <div className="store-financial-actions">
+        <button className="secondary-btn" onClick={loadStatement} disabled={busy}><Activity size={16}/> {busy ? 'Refreshing…' : 'Refresh'}</button>
+        <button className="secondary-btn" onClick={exportExcel} disabled={!selectedStore || busy}><ArrowDownToLine size={16}/> Excel</button>
+        <button className="primary-small" onClick={() => window.print()} disabled={!selectedStore || busy}><FileText size={16}/> Print / PDF</button>
+      </div>
+    </div>
+    <div className="panel statement-controls">
+      <div className="statement-filter-grid">
+        <label>Find a store<input value={storeSearch} onChange={e => setStoreSearch(e.target.value)} placeholder="Search store name or location"/></label>
+        <label>Select store<select value={selectedStoreId} onChange={e => setSelectedStoreId(e.target.value)}><option value="">Choose a store</option>{filteredStores.map(store => <option key={store.id} value={store.id}>{store.store_name}</option>)}</select></label>
+        <label>Statement period<select value={period} onChange={e => setPeriod(e.target.value)}><option value="all">All time</option><option value="month">Select month</option><option value="year">Select year</option><option value="custom">Custom date range</option></select></label>
+        {period === 'month' && <label>Month<select value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)}>{Array.from({length: 24},(_,index) => { const d = new Date(Date.UTC(currentYear, 11 - index, 1)); const value = d.toISOString().slice(0,7); return <option key={value} value={value}>{d.toLocaleDateString('en-NG',{month:'long',year:'numeric',timeZone:'UTC'})}</option>; })}</select></label>}
+        {period === 'year' && <label>Year<select value={selectedYear} onChange={e => setSelectedYear(e.target.value)}>{years.map(year => <option key={year} value={year}>{year}</option>)}</select></label>}
+        {period === 'custom' && <><label>From date<input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)}/></label><label>To date<input type="date" value={toDate} onChange={e => setToDate(e.target.value)}/></label></>}
+      </div>
+    </div>
+    {!selectedStore ? <div className="empty-state"><Store size={24}/><strong>{stores.length ? 'Select a store to view its statement' : 'No stores are available'}</strong><span>{isAdmin ? 'Choose any registered store.' : 'Only stores assigned to your representative account are available.'}</span></div> : <div className="statement-print-area">
+      <div className="panel statement-store-heading">
+        <div><span className="eyebrow">ZANE C MERCHANT ENTERPRISE</span><h2>{selectedStore.store_name}</h2><p>{[selectedStore.address,selectedStore.city,selectedStore.lga,selectedStore.state].filter(Boolean).join(', ') || 'Store address not recorded'}</p>{selectedStore.phone && <p>Phone: {selectedStore.phone}</p>}</div>
+        <div className="statement-period-label"><span>STATEMENT PERIOD</span><strong>{period === 'all' ? 'All time' : dateRange.start + ' to ' + dateRange.end}</strong></div>
+      </div>
+      <div className="statement-summary-grid">
+        <div><span>Opening balance</span><strong>{moneyExact(openingBalance)}</strong></div>
+        <div><span>Total purchases</span><strong>{moneyExact(totals.purchases)}</strong></div>
+        <div><span>Payments received</span><strong>{moneyExact(totals.payments)}</strong></div>
+        <div><span>Closing outstanding</span><strong>{moneyExact(closingBalance)}</strong></div>
+      </div>
+      <div className="panel">
+        <div className="panel-heading"><div><h2>Account transactions</h2><p>Invoices increase the balance. Payments reduce it.</p></div><span className="table-count">{visibleTransactions.length} transactions</span></div>
+        {busy ? <div className="empty-state">Loading account statement…</div> : <div className="table-scroll"><table className="store-statement-table"><thead><tr><th>Date</th><th>Transaction</th><th>Reference</th><th className="right">Purchase</th><th className="right">Payment</th><th className="right">Balance</th></tr></thead><tbody>
+          {period !== 'all' && <tr className="statement-opening-row"><td>{dateRange.start}</td><td>Opening balance</td><td>Balance brought forward</td><td className="right">—</td><td className="right">—</td><td className="right amount">{moneyExact(openingBalance)}</td></tr>}
+          {visibleTransactions.map((row,index) => <tr key={row.id}><td>{row.date || '—'}</td><td><span className={row.credit > 0 ? 'statement-payment-type' : 'statement-invoice-type'}>{row.type}</span></td><td>{row.reference}</td><td className="right">{row.debit ? moneyExact(row.debit) : '—'}</td><td className="right">{row.credit ? moneyExact(row.credit) : '—'}</td><td className="right amount">{moneyExact(openingBalance + visibleTransactions.slice(0,index+1).reduce((sum,item) => sum + item.debit - item.credit,0))}</td></tr>)}
+        </tbody><tfoot><tr><th colSpan="3">Closing balance</th><th className="right">{moneyExact(totals.purchases)}</th><th className="right">{moneyExact(totals.payments)}</th><th className="right">{moneyExact(closingBalance)}</th></tr></tfoot></table></div>}
+        {!busy && !visibleTransactions.length && <div className="empty-state"><strong>No transactions in this period</strong><span>Try another month, year or date range.</span></div>}
+      </div>
+      <div className="statement-footnote">This statement is generated from recorded invoices and invoice-linked collections in the Zane C Merchant Enterprise CRM.</div>
+    </div>}
+  </div>;
+}
+
 
 function StoreFinancialSummary({ setNotice }) {
   const lagosYearNow = Number(new Intl.DateTimeFormat('en-CA', { year: 'numeric', timeZone: 'Africa/Lagos' }).format(new Date()));
