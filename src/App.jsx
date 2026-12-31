@@ -780,8 +780,14 @@ function QuarterlyStoreRankingBoard({ setNotice }) {
 
   const ranking = useMemo(() => {
     const paymentMap = new Map();
+    const undatedPaymentMap = new Map();
     for (const payment of payments) {
-      if (!payment.invoice_id || !payment.payment_date || payment.payment_date > quarterRange.end) continue;
+      if (!payment.invoice_id) continue;
+      if (!payment.payment_date) {
+        undatedPaymentMap.set(payment.invoice_id, (undatedPaymentMap.get(payment.invoice_id) || 0) + Number(payment.amount || 0));
+        continue;
+      }
+      if (payment.payment_date > quarterRange.end) continue;
       const rows = paymentMap.get(payment.invoice_id) || [];
       rows.push(payment);
       paymentMap.set(payment.invoice_id, rows);
@@ -801,14 +807,17 @@ function QuarterlyStoreRankingBoard({ setNotice }) {
       if (!row) continue;
       const amount = Number(invoice.achievement || 0);
       const paymentRows = (paymentMap.get(invoice.id) || []).slice().sort((a,b) => String(a.payment_date).localeCompare(String(b.payment_date)));
-      let paid = 0;
+      let datedPaid = 0;
       let fullyPaidDate = '';
       for (const payment of paymentRows) {
-        paid += Number(payment.amount || 0);
-        if (!fullyPaidDate && paid >= amount) fullyPaidDate = payment.payment_date;
+        datedPaid += Number(payment.amount || 0);
+        if (!fullyPaidDate && datedPaid >= amount) fullyPaidDate = payment.payment_date;
       }
+      // Undated imported payments count toward the account balance, but cannot prove payment speed.
+      const undatedPaid = undatedPaymentMap.get(invoice.id) || 0;
+      const paid = datedPaid + undatedPaid;
       const paidAmount = Math.min(amount, paid);
-      const paidRatio = paidAmount / amount;
+      const datedPaidRatio = Math.min(amount, datedPaid) / amount;
       const endDate = fullyPaidDate || quarterRange.end;
       const days = Math.max(0, Math.floor((Date.parse(endDate + 'T00:00:00Z') - Date.parse(invoice.supplied_date + 'T00:00:00Z')) / 86400000));
       const allowedDays = Math.max(1, Number(invoice.credit_days || (invoice.due_date
@@ -818,7 +827,7 @@ function QuarterlyStoreRankingBoard({ setNotice }) {
       row.purchases += amount;
       row.paid += paidAmount;
       row.outstanding += Math.max(0, amount - paidAmount);
-      row.paymentScoreValue += amount * paidRatio * timeliness;
+      row.paymentScoreValue += amount * datedPaidRatio * timeliness;
       row.invoiceCount += 1;
       if (fullyPaidDate) {
         row.averageClearDaysValue += amount * days;
@@ -855,7 +864,7 @@ function QuarterlyStoreRankingBoard({ setNotice }) {
     <div className="quarterly-ranking-period"><div><span>SELECTED PERIOD</span><strong>{quarterLabel}</strong><small>{quarterRange.start} to {quarterRange.end}</small></div><div><span>TOTAL PURCHASES</span><strong>{moneyExact(totalPurchases)}</strong></div><div><span>PAID BY QUARTER END</span><strong>{moneyExact(totalPaid)}</strong></div><div><span>OUTSTANDING AT QUARTER END</span><strong>{moneyExact(totalOutstanding)}</strong></div></div>
     <div className="quarterly-ranking-method">
       <strong>How the ranking works</strong>
-      <p>Purchase score = store purchases compared with the highest-purchasing store in this quarter. Payment score rewards the amount paid and how quickly each invoice is cleared, using its credit days. The final score is 50% purchase score + 50% payment score.</p>
+      <p>Purchase score = store purchases compared with the highest-purchasing store in this quarter. Payment score uses payments with recorded dates to measure how much was paid and how quickly invoices were cleared, using their credit days. Undated imported payments are included in Paid and Outstanding totals, but are excluded from payment-speed scoring because their dates cannot be verified. The final score is 50% purchase score + 50% payment score.</p>
     </div>
     <div className="panel">
       <div className="panel-heading"><div><h2>{quarterLabel} store leaderboard</h2><p>Only stores with purchases in this quarter are ranked.</p></div><span className="table-count">{ranking.length} stores</span></div>
