@@ -374,3 +374,25 @@
 .monthly-target-track>div{height:100%;background:#3d795b;border-radius:20px;transition:width .25s ease}
 .monthly-target-hint{font-size:10px;color:#9a7a43;margin:9px 0 0}
 @media(max-width:650px){.monthly-target-panel{padding:15px}.monthly-target-heading{display:block}.monthly-target-form{width:100%;margin-top:16px}.monthly-target-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 10px}.monthly-target-metrics strong{font-size:14px}}
+
+
+/* Detailed monthly and annual store financial summary */
+.store-financial-actions{display:flex;align-items:end;gap:9px;flex-wrap:wrap}
+.store-financial-actions label{display:flex;flex-direction:column;gap:5px;color:#63766a;font-size:10px;font-weight:700}
+.store-financial-actions select{min-width:112px;min-height:38px;padding:8px 10px;border:1px solid #dfe8e2;border-radius:8px;background:#fff;color:#263c30;font:inherit;font-size:12px}
+.store-year-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.store-year-summary>div{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px;border:1px solid #e3ebe5;border-radius:12px;background:#fff}
+.store-year-summary span{font-size:10px;color:#74847a}
+.store-year-summary strong{font:800 19px Manrope;color:#214b38;overflow-wrap:anywhere}
+.store-year-summary small{font-size:10px;color:#8a9891}
+.store-year-panel{margin-bottom:16px}
+.store-month-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;padding:0 16px 16px}
+.store-month-grid>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:11px;border:1px solid #e8eee9;border-radius:9px;background:#fbfdfb}
+.store-month-grid span{font-size:10px;color:#819087;font-weight:700}
+.store-month-grid strong{font-size:12px;color:#244b3b;overflow-wrap:anywhere}
+.store-year-table{min-width:1250px}
+.store-year-table th,.store-year-table td{white-space:nowrap}
+.store-year-location{display:block;margin-top:3px;color:#89968e;font-size:9px}
+.store-year-table tfoot th{padding-top:13px;padding-bottom:13px;background:#f2f7f3;color:#214b38;border-top:2px solid #d8e5db}
+.store-balance-grid{padding:0 16px 16px}
+@media(max-width:650px){.store-financial-actions{width:100%;align-items:stretch}.store-financial-actions label{flex:1}.store-financial-actions select{width:100%}.store-year-summary{grid-template-columns:1fr}.store-year-summary>div{padding:13px}.store-month-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 12px 12px}.store-month-grid strong{font-size:11px}.store-balance-grid{padding:0 12px 12px}}
