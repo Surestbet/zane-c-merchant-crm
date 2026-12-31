@@ -26,10 +26,19 @@ const asDate = value => {
   const d = new Date(raw);
   return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0,10);
 };
-const token = () => Math.random().toString(36).slice(2,8).toUpperCase();
+async function stableBatchId(value) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  const bytes = Array.from(new Uint8Array(digest).slice(0, 16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.map(b => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+}
+const fileDigest = async buffer => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))).map(b => b.toString(16).padStart(2, '0')).join('');
 
 export default function ExcelImportManager({ userId, setNotice }) {
   const [fileName, setFileName] = useState('');
+  const [fileHash, setFileHash] = useState('');
   const [rows, setRows] = useState([]);
   const [matches, setMatches] = useState({});
   const [existingStores, setExistingStores] = useState([]);
@@ -43,6 +52,7 @@ export default function ExcelImportManager({ userId, setNotice }) {
     setBusy(true); setNotice(''); setResult(null);
     try {
       const buffer = await file.arrayBuffer();
+      const digest = await fileDigest(buffer);
       const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
@@ -85,8 +95,8 @@ export default function ExcelImportManager({ userId, setNotice }) {
       const importable = parsed.filter(row => row.storeName && (row.amount > 0 || row.outstanding > 0 || row.collection > 0));
       if (!importable.length) throw new Error('No rows with Achievement, Collection or Outstanding figures were found.');
       setMatches(Object.fromEntries(importable.map(row => [keyOf(row.storeName), initialMatches[keyOf(row.storeName)]]).filter(([,id]) => id)));
-      setRows(importable); setFileName(file.name);
-    } catch (e) { setNotice('Could not read this Excel file: ' + e.message); setRows([]); }
+      setRows(importable); setFileName(file.name); setFileHash(digest);
+    } catch (e) { setNotice('Could not read this Excel file: ' + e.message); setRows([]); setFileHash(''); }
     finally { setBusy(false); }
   }
 
@@ -105,43 +115,53 @@ export default function ExcelImportManager({ userId, setNotice }) {
     const unmatched = storeGroups.filter(g => !matches[g.key]);
     if (unmatched.length) { setNotice('Please match these store names first: ' + unmatched.slice(0,12).map(g => g.name).join(', ') + (unmatched.length > 12 ? ' and ' + (unmatched.length - 12) + ' more.' : '')); return; }
     setBusy(true); setNotice('');
-    const batch = token();
     try {
-      const newGroups = storeGroups.filter(g => matches[g.key] === '__new__');
-      const created = {};
-      for (const group of newGroups) {
-        const { data, error } = await supabase.from('stores').insert({ store_name:group.name, state:'Edo', active:true }).select('id').single();
-        if (error) throw error;
-        created[group.key] = data.id;
-      }
-      const storeIds = { ...matches, ...Object.fromEntries(Object.entries(created)) };
+      if (!fileHash || !crypto?.subtle) throw new Error('Secure file fingerprinting is unavailable in this browser. Please update your browser and try again.');
+      // The same user + workbook + report month always produces the same batch ID.
+      // This makes a retry safe even if the first request timed out after committing.
+      const batchId = await stableBatchId(userId + '|' + fileName + '|' + reportPeriod + '|' + fileHash);
+      const shortBatch = batchId.replace(/-/g, '').slice(0, 8).toUpperCase();
       const periodDate = reportPeriod ? reportPeriod + '-01' : null;
-      const payload = rows.map((r,i) => ({
-        store_id: storeIds[keyOf(r.storeName)],
-        invoice_number: r.invoiceNumber || ((r.isOpeningBalance ? 'OPEN-' : 'IMP-') + batch + '-' + String(i+1).padStart(4,'0')),
-        supplied_date: r.isOpeningBalance ? null : r.suppliedDate,
-        target: r.isOpeningBalance ? 0 : r.target,
-        achievement: r.recordAmount,
-        credit_days: r.credit,
-        due_date: r.dueDate || null,
-        is_opening_balance: r.isOpeningBalance,
-        report_period: periodDate,
-        notes: (r.isOpeningBalance ? 'Brought-forward opening balance. ' : '') + 'Imported from ' + fileName + ' (row ' + r.rowNumber + ', batch ' + batch + ')'
-      }));
-      const { data: insertedInvoices, error: invoiceError } = await supabase.from('sales_invoices').insert(payload).select('id');
-      if (invoiceError) throw invoiceError;
-      const paymentRows = rows.map((r,i) => ({ r, invoiceId: insertedInvoices?.[i]?.id })).filter(x => x.r.collection > 0 && x.invoiceId).map(x => ({ invoice_id:x.invoiceId, amount:x.r.collection, payment_date:x.r.paymentDate || null, method:'Imported', reference:'Excel import ' + batch, notes:'Collection imported from ' + fileName + ' (row ' + x.r.rowNumber + ')' }));
-      if (paymentRows.length) {
-        const { error: paymentError } = await supabase.from('collections').insert(paymentRows);
-        if (paymentError) throw new Error('Invoices were imported, but some collections could not be saved: ' + paymentError.message);
-      }
-      const { error: historyError } = await supabase.from('import_batches').insert({
-        file_name:fileName, uploaded_by:userId, status:'completed', total_rows:rows.length, imported_rows:rows.length
+      const payload = rows.map(r => {
+        const selectedStore = matches[keyOf(r.storeName)];
+        return {
+          row_number: r.rowNumber,
+          store_name: r.storeName,
+          store_id: selectedStore === '__new__' ? null : (selectedStore || null),
+          create_store: selectedStore === '__new__',
+          invoice_number: r.invoiceNumber || ((r.isOpeningBalance ? 'OPEN-' : 'IMP-') + shortBatch + '-' + String(r.rowNumber).padStart(4, '0')),
+          supplied_date: r.isOpeningBalance ? null : r.suppliedDate,
+          target: r.isOpeningBalance ? 0 : r.target,
+          achievement: r.recordAmount,
+          outstanding: r.outstanding,
+          collection_amount: r.collection,
+          credit_days: r.credit,
+          due_date: r.dueDate || null,
+          payment_date: r.paymentDate || null,
+          is_opening_balance: r.isOpeningBalance,
+          report_period: periodDate,
+          notes: (r.isOpeningBalance ? 'Brought-forward opening balance. ' : '') + 'Imported from ' + fileName + ' (row ' + r.rowNumber + ', batch ' + shortBatch + ')',
+          original_data: r.source
+        };
       });
-      if (historyError) throw new Error('Invoices were imported, but import history could not be saved: ' + historyError.message);
-      setResult({ imported:rows.length, openingBalances:rows.filter(r=>r.isOpeningBalance).length, stores:storeGroups.length, collections:paymentRows.length, batch });
+      const { data, error } = await supabase.rpc('import_sales_workbook', {
+        p_batch_id: batchId,
+        p_file_name: fileName,
+        p_report_period: periodDate,
+        p_rows: payload
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error('The database did not confirm the import. Please retry using the same workbook and report month.');
+      setResult({
+        imported: data.imported_rows ?? rows.length,
+        openingBalances: rows.filter(r => r.isOpeningBalance).length,
+        stores: data.stores ?? storeGroups.length,
+        collections: data.collections ?? rows.filter(r => r.collection > 0).length,
+        batch: shortBatch,
+        alreadyImported: !!data.already_imported
+      });
       setRows([]); setMatches({});
-    } catch (e) { setNotice('Import stopped: ' + e.message); }
+    } catch (e) { setNotice('Import stopped safely: ' + e.message); }
     finally { setBusy(false); }
   }
 
@@ -155,7 +175,7 @@ export default function ExcelImportManager({ userId, setNotice }) {
       <label className="primary-small excel-file-label"><Upload size={16}/> Choose Excel file<input type="file" accept=".xlsx,.xls,.csv" onChange={e => readFile(e.target.files?.[0])}/></label>
       {fileName && <span className="excel-file-name">{fileName}</span>}
     </div>
-    {result && <div className="info-note"><CheckCircle2 size={18}/><span>Imported {result.imported} financial rows ({result.openingBalances} brought-forward balances) for {result.stores} stores and {result.collections || 0} collections successfully. Batch reference: {result.batch}.</span></div>}
+    {result && <div className="info-note"><CheckCircle2 size={18}/><span>{result.alreadyImported ? 'This workbook was already imported earlier. No duplicate records were created.' : 'Imported ' + result.imported + ' financial rows (' + result.openingBalances + ' brought-forward balances) for ' + result.stores + ' stores and ' + (result.collections || 0) + ' collections successfully.'} Batch reference: {result.batch}.</span></div>}
     {!!rows.length && <>
       <div className="excel-summary"><div><span>Spreadsheet rows</span><strong>{rows.length}</strong></div><div><span>Valid rows</span><strong>{validCount}</strong></div><div><span>Store names matched</span><strong>{matchedCount}/{storeGroups.length}</strong></div></div>
       <div className="panel excel-match-panel"><div className="panel-heading"><div><h2>Match store names</h2><p>Existing stores are matched automatically when names are identical. Choose Add new only when the store is genuinely new.</p></div></div>
