@@ -1702,6 +1702,12 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
   const mapRef = useRef(null);
   const markerLayerRef = useRef(null);
   const [mapReady, setMapReady] = useState(false);
+  const [mapProvider, setMapProvider] = useState('osm');
+  const [googleKey, setGoogleKey] = useState(() => { try { return localStorage.getItem('zane_google_maps_demo_key') || ''; } catch { return ''; } });
+  const [googleKeyDraft, setGoogleKeyDraft] = useState('');
+  const [places, setPlaces] = useState([]);
+  const googleMapRef = useRef(null);
+  const googleMarkersRef = useRef([]);
   const [busy, setBusy] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [searchText, setSearchText] = useState('Edo State, Nigeria');
@@ -1716,39 +1722,81 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
 
   useEffect(() => {
     let cancelled = false;
-    const loadLeaflet = async () => {
-      if (!document.querySelector('link[data-leaflet-css]')) {
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-        link.dataset.leafletCss = 'true';
-        document.head.appendChild(link);
-      }
-      if (!window.L) {
-        await new Promise((resolve, reject) => {
-          const existing = document.querySelector('script[data-leaflet-js]');
-          if (existing) { existing.addEventListener('load', resolve, { once: true }); existing.addEventListener('error', reject, { once: true }); return; }
-          const script = document.createElement('script');
-          script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-          script.dataset.leafletJs = 'true';
-          script.onload = resolve;
-          script.onerror = reject;
-          document.body.appendChild(script);
+    setMapReady(false);
+    if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
+    googleMapRef.current = null;
+    googleMarkersRef.current.forEach(marker => marker.setMap(null));
+    googleMarkersRef.current = [];
+    if (mapProvider === 'google' && !googleKey) return () => { cancelled = true; };
+    const initialise = async () => {
+      if (mapProvider === 'osm') {
+        if (!document.querySelector('link[data-leaflet-css]')) {
+          const link = document.createElement('link');
+          link.rel = 'stylesheet';
+          link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+          link.dataset.leafletCss = 'true';
+          document.head.appendChild(link);
+        }
+        if (!window.L) {
+          await new Promise((resolve, reject) => {
+            const existing = document.querySelector('script[data-leaflet-js]');
+            if (existing) { existing.addEventListener('load', resolve, { once: true }); existing.addEventListener('error', reject, { once: true }); return; }
+            const script = document.createElement('script');
+            script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+            script.dataset.leafletJs = 'true';
+            script.onload = resolve; script.onerror = reject;
+            document.body.appendChild(script);
+          });
+        }
+        if (cancelled || !mapElement.current) return;
+        const map = window.L.map(mapElement.current).setView([6.335, 5.6037], 10);
+        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+        mapRef.current = map;
+        markerLayerRef.current = window.L.layerGroup().addTo(map);
+      } else {
+        if (!window.google?.maps) {
+          await new Promise((resolve, reject) => {
+            const existing = document.querySelector('script[data-google-maps-js]');
+            if (existing) { existing.addEventListener('load', resolve, { once: true }); existing.addEventListener('error', reject, { once: true }); return; }
+            const script = document.createElement('script');
+            script.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(googleKey) + '&v=weekly';
+            script.async = true; script.defer = true; script.dataset.googleMapsJs = 'true';
+            script.onload = resolve; script.onerror = reject;
+            document.head.appendChild(script);
+          });
+        }
+        if (cancelled || !mapElement.current || !window.google?.maps) return;
+        googleMapRef.current = new window.google.maps.Map(mapElement.current, {
+          center: { lat: 6.335, lng: 5.6037 }, zoom: 10, mapTypeControl: true,
+          streetViewControl: false, fullscreenControl: true, mapTypeId: 'roadmap'
         });
       }
-      if (cancelled || !mapElement.current || mapRef.current) return;
-      const map = window.L.map(mapElement.current).setView([6.335, 5.6037], 10);
-      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
-      mapRef.current = map;
-      markerLayerRef.current = window.L.layerGroup().addTo(map);
-      setMapReady(true);
+      if (!cancelled) setMapReady(true);
     };
-    loadLeaflet().catch(() => setNotice('The map could not load. Please check your internet connection and try again.'));
+    initialise().catch(() => setNotice(mapProvider === 'google'
+      ? 'Google Maps could not load. Check your Demo Key and internet connection.'
+      : 'The map could not load. Please check your internet connection and try again.'));
     return () => { cancelled = true; if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; } };
-  }, [setNotice]);
+  }, [setNotice, mapProvider, googleKey]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    if (mapProvider === 'osm' && markerLayerRef.current && window.L) {
+      markerLayerRef.current.clearLayers();
+      places.forEach(place => {
+        const marker = window.L.marker([place.lat, place.lon]).addTo(markerLayerRef.current);
+        marker.bindPopup('<strong>' + escapeMapText(place.name) + '</strong><br/>' + escapeMapText(place.type.replaceAll('_', ' ')) + (place.address ? '<br/>' + escapeMapText(place.address) : ''));
+        marker.on('click', () => { setSelectedPlace(place); setShowRegistration(false); setForm(current => ({ ...current, store_name: place.name === 'Unnamed shop' ? '' : place.name, address: place.address || '', city: place.city || '', state: 'Edo' })); });
+      });
+    } else if (mapProvider === 'google' && googleMapRef.current && window.google?.maps) {
+      googleMarkersRef.current.forEach(marker => marker.setMap(null));
+      googleMarkersRef.current = places.map(place => {
+        const marker = new window.google.maps.Marker({ position: { lat: place.lat, lng: place.lon }, map: googleMapRef.current, title: place.name });
+        marker.addListener('click', () => { setSelectedPlace(place); setShowRegistration(false); setForm(current => ({ ...current, store_name: place.name === 'Unnamed shop' ? '' : place.name, address: place.address || '', city: place.city || '', state: 'Edo' })); });
+        return marker;
+      });
+    }
+  }, [places, mapReady, mapProvider]);
 
   async function loadProspects() {
     const query = supabase.from('store_prospects')
@@ -1783,16 +1831,7 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
         address: [item.tags?.['addr:street'], item.tags?.['addr:suburb'], item.tags?.['addr:city']].filter(Boolean).join(', '),
         city: item.tags?.['addr:city'] || item.tags?.['addr:town'] || item.tags?.['addr:suburb'] || ''
       })).filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lon));
-      markerLayerRef.current?.clearLayers();
-      places.forEach(place => {
-        const marker = window.L.marker([place.lat, place.lon]).addTo(markerLayerRef.current);
-        marker.bindPopup('<strong>' + escapeMapText(place.name) + '</strong><br/>' + escapeMapText(place.type.replaceAll('_', ' ')) + (place.address ? '<br/>' + escapeMapText(place.address) : ''));
-        marker.on('click', () => {
-          setSelectedPlace(place);
-          setShowRegistration(false);
-          setForm(current => ({ ...current, store_name: place.name === 'Unnamed shop' ? '' : place.name, address: place.address || '', city: place.city || '', state: 'Edo' }));
-        });
-      });
+      setPlaces(places);
       setPlaceCount(places.length);
       setGpsMessage(places.length ? 'Select a map marker to view a discovered business.' : 'No mapped shops found in this map area. Try zooming out or moving the map.');
     } catch (error) {
@@ -1806,9 +1845,9 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
     if (!navigator.geolocation) { setGpsMessage('GPS location is not supported by this browser.'); return; }
     setGpsBusy(true);
     navigator.geolocation.getCurrentPosition(position => {
-      mapRef.current?.setView([position.coords.latitude, position.coords.longitude], 15);
+      if (mapProvider === 'google') googleMapRef.current?.setCenter({ lat: position.coords.latitude, lng: position.coords.longitude }), googleMapRef.current?.setZoom(15); else mapRef.current?.setView([position.coords.latitude, position.coords.longitude], 15);
       setGpsMessage('Your current GPS location is shown on the map. Tap Find stores nearby.');
-      window.L.circleMarker([position.coords.latitude, position.coords.longitude], { radius: 8, color: '#fff', weight: 3, fillColor: '#1769aa', fillOpacity: 1 }).addTo(mapRef.current).bindPopup('Your current location').openPopup();
+      if (mapProvider === 'osm' && window.L && mapRef.current) window.L.circleMarker([position.coords.latitude, position.coords.longitude], { radius: 8, color: '#fff', weight: 3, fillColor: '#1769aa', fillOpacity: 1 }).addTo(mapRef.current).bindPopup('Your current location').openPopup(); else if (mapProvider === 'google' && googleMapRef.current) new window.google.maps.Marker({ position: { lat: position.coords.latitude, lng: position.coords.longitude }, map: googleMapRef.current, title: 'Your current location' });
       setGpsBusy(false);
     }, error => {
       setGpsMessage(error.code === 1 ? 'Location permission was denied. Allow location access in your browser settings.' : 'Could not get your GPS location. Please try again.');
@@ -1826,7 +1865,7 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
       if (!response.ok) throw new Error('Location search is temporarily unavailable.');
       const results = await response.json();
       if (!results.length) throw new Error('We could not find that location. Try a town or LGA in Edo State.');
-      mapRef.current.setView([Number(results[0].lat), Number(results[0].lon)], 13);
+      if (mapProvider === 'google') googleMapRef.current?.setCenter({ lat: Number(results[0].lat), lng: Number(results[0].lon) }), googleMapRef.current?.setZoom(13); else mapRef.current?.setView([Number(results[0].lat), Number(results[0].lon)], 13);
     } catch (error) { setNotice(error.message); }
     finally { setBusy(false); }
   }
@@ -1842,7 +1881,7 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
       address: form.address.trim() || null, city: form.city.trim() || null,
       lga: form.lga.trim() || null, state: form.state.trim() || 'Edo',
       latitude: selectedPlace.lat, longitude: selectedPlace.lon,
-      source: 'openstreetmap', source_place_id: selectedPlace.id, submitted_by: userId
+      source: mapProvider === 'google' ? 'google_maps_demo' : 'openstreetmap', source_place_id: selectedPlace.id, submitted_by: userId
     };
     const { error } = await supabase.from('store_prospects').insert(payload);
     if (error) setNotice('Store submission failed: ' + error.message);
@@ -1896,17 +1935,19 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
     setReviewBusy('');
   }
 
-  const routeUrl = selectedPlace ? 'https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=' + selectedPlace.lat + '%2C' + selectedPlace.lon : '';
+  const routeUrl = selectedPlace ? 'https://www.google.com/maps/dir/?api=1&destination=' + selectedPlace.lat + '%2C' + selectedPlace.lon : '';
   const pending = prospects.filter(item => item.status === 'pending');
   return <div className="store-finder">
-    <div className="store-finder-intro"><div><h2>Discover supermarkets and shops around Edo State</h2><p>Explore mapped businesses, use your phone GPS and search by town or area.</p></div><span className="map-source">OpenStreetMap</span></div>
+    <div className="store-finder-intro"><div><h2>Discover supermarkets and shops around Edo State</h2><p>Explore mapped businesses, use your phone GPS and search by town or area.</p></div><span className="map-source">{mapProvider === 'google' ? 'Google Maps Demo' : 'OpenStreetMap'}</span></div>
+    <div className="map-provider-switch"><button type="button" className={mapProvider === 'osm' ? 'active' : ''} onClick={() => { setMapProvider('osm'); setSelectedPlace(null); }}>OpenStreetMap</button><button type="button" className={mapProvider === 'google' ? 'active' : ''} onClick={() => { setMapProvider('google'); setSelectedPlace(null); }}>Google Maps Demo</button></div>
+    {mapProvider === 'google' && <div className="google-demo-key panel"><div><strong>Google Maps Demo Key</strong><p>Paste the free key from Google to enable the interactive Google map on this device.</p></div><form onSubmit={event => { event.preventDefault(); const key = googleKeyDraft.trim(); if (!key) return; try { localStorage.setItem('zane_google_maps_demo_key', key); } catch {} setGoogleKey(key); setGoogleKeyDraft(''); setNotice('Google Maps Demo Key saved on this device.'); }}><input aria-label="Google Maps Demo Key" value={googleKeyDraft} onChange={event => setGoogleKeyDraft(event.target.value)} placeholder={googleKey ? 'Enter a replacement key' : 'Paste your Google Demo Key'} /><button className="primary-small" type="submit">Save key</button>{googleKey && <button className="secondary-btn" type="button" onClick={() => { try { localStorage.removeItem('zane_google_maps_demo_key'); } catch {} setGoogleKey(''); setGoogleKeyDraft(''); }}>Remove key</button>}</form><small><a href="https://mapsplatform.google.com/maps-demo-key/" target="_blank" rel="noreferrer">Get a free Google Maps Demo Key</a> · No billing account or credit card required. Demo limits apply.</small></div>}
     <div className="store-finder-toolbar">
       <form className="map-search-form" onSubmit={searchArea}><input value={searchText} onChange={e => setSearchText(e.target.value)} placeholder="Search a town, LGA or area in Edo State"/><button className="secondary-btn" type="submit" disabled={busy}><Search size={16}/> Search area</button></form>
       <button className="secondary-btn" type="button" onClick={locateMe} disabled={gpsBusy}><LocateFixed size={16}/>{gpsBusy ? 'Locating…' : 'My GPS location'}</button>
       <button className="primary-small" type="button" onClick={findStores} disabled={!mapReady || busy}>{busy ? 'Searching…' : 'Find stores on map'}</button>
     </div>
     <div className="map-status"><span>{gpsMessage}</span><strong>{placeCount} mapped places found</strong></div>
-    <div ref={mapElement} className="store-finder-map" aria-label="Map showing shops and supermarkets in Edo State"/>
+    <div ref={mapElement} className="store-finder-map" aria-label={mapProvider === 'google' ? 'Google map showing shops and supermarkets in Edo State' : 'OpenStreetMap showing shops and supermarkets in Edo State'}>{mapProvider === 'google' && !googleKey && <div className="map-key-placeholder">Add your free Google Maps Demo Key above to load Google Maps.</div>}</div>
     {selectedPlace && <div className="map-place-card"><div><strong>{selectedPlace.name}</strong><span>{selectedPlace.type.replaceAll('_', ' ')}{selectedPlace.address ? ' · ' + selectedPlace.address : ''}</span><small>Coordinates: {selectedPlace.lat.toFixed(5)}, {selectedPlace.lon.toFixed(5)}</small></div><div className="map-place-actions"><a className="secondary-btn" href={routeUrl} target="_blank" rel="noreferrer">Open directions</a><button className="primary-small" type="button" onClick={() => setShowRegistration(value => !value)}>{showRegistration ? 'Close form' : 'Add to CRM'}</button></div></div>}
     {selectedPlace && showRegistration && <form className="store-prospect-form panel" onSubmit={submitProspect}>
       <div className="panel-heading"><div><h2>Submit new store</h2><p>Check the details before sending this store for admin review.</p></div></div>
@@ -1928,7 +1969,7 @@ function StoreFinderMap({ setNotice, isAdmin, userId }) {
         {isAdmin && item.status === 'pending' && <div className="store-prospect-actions"><button className="primary-small" type="button" disabled={!!reviewBusy} onClick={() => reviewProspect(item,'approve')}>{reviewBusy === item.id ? 'Checking…' : 'Approve'}</button><button className="danger-btn" type="button" disabled={!!reviewBusy} onClick={() => reviewProspect(item,'reject')}>Reject</button></div>}
       </article>)}</div> : <div className="empty-state"><strong>No store submissions yet</strong><span>Choose a map marker and use Add to CRM to submit a new outlet.</span></div>}
     </div>
-    <div className="map-disclaimer">Map results come from OpenStreetMap community data, so some businesses may be missing or have outdated details. Confirm store details before submitting. New submissions are not added to registered stores until an administrator approves them.</div>
+    <div className="map-disclaimer">Store discovery results are still collected from OpenStreetMap community data, even when viewing them on Google Maps. Google Maps provides an alternative map display, not a separate Google business search. Confirm store details before submitting. New submissions are not added to registered stores until an administrator approves them.</div>
   </div>;
 }
 
