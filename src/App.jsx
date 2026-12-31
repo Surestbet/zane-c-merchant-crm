@@ -2639,7 +2639,7 @@ function UserAccessManagement({ currentUserId, setNotice }) {
   async function saveUser(event) {
     event.preventDefault();
     if (!editingId || !form.full_name.trim()) {
-      setNotice('Please enter the user's full name.');
+      setNotice("Please enter the user’s full name.");
       return;
     }
     const original = users.find(user => user.id === editingId);
