@@ -28,7 +28,7 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       if (valid !== true) return json({ error: "Invalid scheduler credential" }, 401);
     } else {
-      const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\\s+/i, "");
+      const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
       if (!token) return json({ error: "Authentication required" }, 401);
       const { data: authData, error: authError } = await admin.auth.getUser(token);
       if (authError || !authData.user) return json({ error: "Invalid session" }, 401);
