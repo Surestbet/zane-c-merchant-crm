@@ -6,12 +6,12 @@ import {
   Activity, AlertCircle, ArrowDownToLine, Building2, CalendarDays, MapPinned, LocateFixed,
   CheckCircle2, ChevronDown, ClipboardList, CreditCard, LayoutDashboard,
   LogOut, Menu, MessageCircle, Plus, Search, Settings, Store, Users,
-  Wallet, X, Target, TrendingUp, PhoneCall, FileText
+  Wallet, X, Target, TrendingUp, PhoneCall, FileText, Trophy
 } from 'lucide-react';
 
 const navItems = [
   ['Overview', LayoutDashboard], ['Store Finder', MapPinned], ['Stores', Store], ['Excel Import', ArrowDownToLine], ['Sales & Invoices', ClipboardList],
-  ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Store Account Statement', FileText], ['Representatives', Users], ['Representative Performance', Activity], ['Representative Activity & Visits', ClipboardList], ['Activities', Activity],
+  ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Store Account Statement', FileText], ['Quarterly Store Ranking', Trophy], ['Representatives', Users], ['Representative Performance', Activity], ['Representative Activity & Visits', ClipboardList], ['Activities', Activity],
   ['Team Chat', MessageCircle], ['Settings', Settings]
 ];
 
@@ -182,7 +182,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -721,6 +721,151 @@ function CollectionsManager({ isAdmin, setNotice }) {
 }
 
 
+
+
+function QuarterlyStoreRankingBoard({ setNotice }) {
+  const lagosYear = Number(new Intl.DateTimeFormat('en-CA', { year: 'numeric', timeZone: 'Africa/Lagos' }).format(new Date()));
+  const lagosMonth = Number(new Intl.DateTimeFormat('en-CA', { month: 'numeric', timeZone: 'Africa/Lagos' }).format(new Date()));
+  const [stores, setStores] = useState([]);
+  const [invoices, setInvoices] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [selectedYear, setSelectedYear] = useState(lagosYear);
+  const [selectedQuarter, setSelectedQuarter] = useState(Math.floor((lagosMonth - 1) / 3) + 1);
+  const [busy, setBusy] = useState(false);
+
+  async function fetchAllRows(table, columns, orderColumn) {
+    const all = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase.from(table).select(columns)
+        .order(orderColumn, { ascending: true }).range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      const batch = data || [];
+      all.push(...batch);
+      if (batch.length < pageSize) break;
+    }
+    return all;
+  }
+
+  async function loadRankingData() {
+    setBusy(true);
+    setNotice('');
+    try {
+      const [storeRows, invoiceRows, paymentRows] = await Promise.all([
+        supabase.from('stores').select('id,store_name,city,lga,state').order('store_name'),
+        fetchAllRows('sales_invoices', 'id,store_id,invoice_number,supplied_date,achievement,due_date,credit_days,is_opening_balance', 'supplied_date'),
+        fetchAllRows('collections', 'id,invoice_id,amount,payment_date', 'payment_date')
+      ]);
+      if (storeRows.error) throw storeRows.error;
+      setStores(storeRows.data || []);
+      setInvoices(invoiceRows || []);
+      setPayments(paymentRows || []);
+    } catch (error) {
+      setNotice('Could not load quarterly store ranking: ' + (error.message || 'Please try again.'));
+      setStores([]);
+      setInvoices([]);
+      setPayments([]);
+    }
+    setBusy(false);
+  }
+
+  useEffect(() => { loadRankingData(); }, []);
+
+  const quarterRange = useMemo(() => {
+    const startMonth = (selectedQuarter - 1) * 3;
+    const start = new Date(Date.UTC(selectedYear, startMonth, 1)).toISOString().slice(0, 10);
+    const end = new Date(Date.UTC(selectedYear, startMonth + 3, 0)).toISOString().slice(0, 10);
+    return { start, end };
+  }, [selectedYear, selectedQuarter]);
+
+  const ranking = useMemo(() => {
+    const paymentMap = new Map();
+    for (const payment of payments) {
+      if (!payment.invoice_id || !payment.payment_date || payment.payment_date > quarterRange.end) continue;
+      const rows = paymentMap.get(payment.invoice_id) || [];
+      rows.push(payment);
+      paymentMap.set(payment.invoice_id, rows);
+    }
+    const byStore = new Map();
+    for (const store of stores) byStore.set(store.id, {
+      store, purchases: 0, paid: 0, outstanding: 0, paymentScoreValue: 0,
+      averageClearDaysValue: 0, fullyClearedInvoiceValue: 0, invoiceCount: 0
+    });
+    const quarterInvoices = invoices.filter(invoice =>
+      !invoice.is_opening_balance && invoice.supplied_date &&
+      invoice.supplied_date >= quarterRange.start && invoice.supplied_date <= quarterRange.end &&
+      Number(invoice.achievement || 0) > 0
+    );
+    for (const invoice of quarterInvoices) {
+      const row = byStore.get(invoice.store_id);
+      if (!row) continue;
+      const amount = Number(invoice.achievement || 0);
+      const paymentRows = (paymentMap.get(invoice.id) || []).slice().sort((a,b) => String(a.payment_date).localeCompare(String(b.payment_date)));
+      let paid = 0;
+      let fullyPaidDate = '';
+      for (const payment of paymentRows) {
+        paid += Number(payment.amount || 0);
+        if (!fullyPaidDate && paid >= amount) fullyPaidDate = payment.payment_date;
+      }
+      const paidAmount = Math.min(amount, paid);
+      const paidRatio = paidAmount / amount;
+      const endDate = fullyPaidDate || quarterRange.end;
+      const days = Math.max(0, Math.floor((Date.parse(endDate + 'T00:00:00Z') - Date.parse(invoice.supplied_date + 'T00:00:00Z')) / 86400000));
+      const allowedDays = Math.max(1, Number(invoice.credit_days || (invoice.due_date
+        ? Math.round((Date.parse(invoice.due_date + 'T00:00:00Z') - Date.parse(invoice.supplied_date + 'T00:00:00Z')) / 86400000)
+        : 21)) || 21);
+      const timeliness = days <= allowedDays ? 1 : Math.max(0, 1 - ((days - allowedDays) / 90));
+      row.purchases += amount;
+      row.paid += paidAmount;
+      row.outstanding += Math.max(0, amount - paidAmount);
+      row.paymentScoreValue += amount * paidRatio * timeliness;
+      row.invoiceCount += 1;
+      if (fullyPaidDate) {
+        row.averageClearDaysValue += amount * days;
+        row.fullyClearedInvoiceValue += amount;
+      }
+    }
+    const maxPurchases = Math.max(0, ...[...byStore.values()].map(row => row.purchases));
+    return [...byStore.values()].filter(row => row.purchases > 0).map(row => {
+      const purchaseScore = maxPurchases > 0 ? (row.purchases / maxPurchases) * 100 : 0;
+      const paymentScore = row.purchases > 0 ? (row.paymentScoreValue / row.purchases) * 100 : 0;
+      const overallScore = (purchaseScore * 0.5) + (paymentScore * 0.5);
+      return {
+        ...row, purchaseScore, paymentScore, overallScore,
+        averageClearDays: row.fullyClearedInvoiceValue > 0 ? row.averageClearDaysValue / row.fullyClearedInvoiceValue : null
+      };
+    }).sort((a,b) => b.overallScore - a.overallScore || b.purchases - a.purchases);
+  }, [stores, invoices, payments, quarterRange]);
+
+  const years = [...new Set([lagosYear, ...invoices.map(invoice => Number(String(invoice.supplied_date || '').slice(0,4))).filter(year => year > 1900)])].sort((a,b) => b-a);
+  const quarterLabel = 'Q' + selectedQuarter + ' ' + selectedYear;
+  const totalPurchases = ranking.reduce((sum,row) => sum + row.purchases, 0);
+  const totalPaid = ranking.reduce((sum,row) => sum + row.paid, 0);
+  const totalOutstanding = ranking.reduce((sum,row) => sum + row.outstanding, 0);
+
+  return <div className="stores-workspace quarterly-ranking-workspace">
+    <div className="section-title">
+      <div><h2>Quarterly store ranking board</h2><p>Stores are ranked using purchases and how quickly they clear their invoices.</p></div>
+      <div className="store-financial-actions">
+        <label>Year<select value={selectedYear} onChange={event => setSelectedYear(Number(event.target.value))}>{years.map(year => <option key={year} value={year}>{year}</option>)}</select></label>
+        <label>Quarter<select value={selectedQuarter} onChange={event => setSelectedQuarter(Number(event.target.value))}><option value={1}>Q1 · Jan–Mar</option><option value={2}>Q2 · Apr–Jun</option><option value={3}>Q3 · Jul–Sep</option><option value={4}>Q4 · Oct–Dec</option></select></label>
+        <button className="secondary-btn" onClick={loadRankingData} disabled={busy}><Activity size={16}/>{busy ? 'Refreshing…' : 'Refresh'}</button>
+      </div>
+    </div>
+    <div className="quarterly-ranking-period"><div><span>SELECTED PERIOD</span><strong>{quarterLabel}</strong><small>{quarterRange.start} to {quarterRange.end}</small></div><div><span>TOTAL PURCHASES</span><strong>{moneyExact(totalPurchases)}</strong></div><div><span>PAID BY QUARTER END</span><strong>{moneyExact(totalPaid)}</strong></div><div><span>OUTSTANDING AT QUARTER END</span><strong>{moneyExact(totalOutstanding)}</strong></div></div>
+    <div className="quarterly-ranking-method">
+      <strong>How the ranking works</strong>
+      <p>Purchase score = store purchases compared with the highest-purchasing store in this quarter. Payment score rewards the amount paid and how quickly each invoice is cleared, using its credit days. The final score is 50% purchase score + 50% payment score.</p>
+    </div>
+    <div className="panel">
+      <div className="panel-heading"><div><h2>{quarterLabel} store leaderboard</h2><p>Only stores with purchases in this quarter are ranked.</p></div><span className="table-count">{ranking.length} stores</span></div>
+      {busy ? <div className="empty-state">Loading quarterly ranking…</div> : ranking.length ? <div className="table-scroll"><table className="quarterly-ranking-table"><thead><tr><th>Rank</th><th>Store</th><th className="right">Purchases</th><th className="right">Paid</th><th className="right">Outstanding</th><th className="right">Avg. days to clear</th><th className="right">Purchase score</th><th className="right">Payment score</th><th className="right">Overall score</th></tr></thead><tbody>
+        {ranking.map((row,index) => <tr key={row.store.id} className={index === 0 ? 'quarterly-ranking-winner' : ''}><td><strong className="quarterly-rank-number">{index + 1}</strong></td><td><strong>{row.store.store_name}</strong><small className="quarterly-store-location">{[row.store.city,row.store.lga].filter(Boolean).join(' · ')}</small></td><td className="right amount">{moneyExact(row.purchases)}</td><td className="right">{moneyExact(row.paid)}</td><td className="right">{moneyExact(row.outstanding)}</td><td className="right">{row.averageClearDays === null ? 'Not fully cleared' : row.averageClearDays.toFixed(1) + ' days'}</td><td className="right">{row.purchaseScore.toFixed(1)}%</td><td className="right">{row.paymentScore.toFixed(1)}%</td><td className="right"><strong>{row.overallScore.toFixed(1)}%</strong></td></tr>)}
+      </tbody><tfoot><tr><th colSpan="2">Quarter total</th><th className="right">{moneyExact(totalPurchases)}</th><th className="right">{moneyExact(totalPaid)}</th><th className="right">{moneyExact(totalOutstanding)}</th><th colSpan="4"></th></tr></tfoot></table></div> : <div className="empty-state"><Trophy size={24}/><strong>No store purchases found for {quarterLabel}</strong><span>Choose another quarter or year. Opening balances are not counted as quarterly purchases.</span></div>}
+    </div>
+    <p className="quarterly-ranking-footnote">Previous quarters remain available from the year and quarter selectors. Results use invoice supply dates and payments recorded on or before the selected quarter end. Late or partial payments reduce the payment score.</p>
+  </div>;
+}
 
 function StoreAccountStatement({ isAdmin, userId, setNotice }) {
   const lagosToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
