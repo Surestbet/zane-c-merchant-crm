@@ -134,7 +134,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -1697,7 +1697,7 @@ function TeamChat({ userId, profile, setNotice }) {
 }
 
 
-function StoreFinderMap({ setNotice }) {
+function StoreFinderMap({ setNotice, isAdmin, userId }) {
   const mapElement = useRef(null);
   const mapRef = useRef(null);
   const markerLayerRef = useRef(null);
@@ -1708,7 +1708,11 @@ function StoreFinderMap({ setNotice }) {
   const [placeCount, setPlaceCount] = useState(0);
   const [selectedPlace, setSelectedPlace] = useState(null);
   const [gpsMessage, setGpsMessage] = useState('Use your location to find stores around you.');
-  const [radius, setRadius] = useState('5000');
+  const [showRegistration, setShowRegistration] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [prospects, setProspects] = useState([]);
+  const [reviewBusy, setReviewBusy] = useState('');
+  const [form, setForm] = useState({ store_name: '', contact_person: '', phone: '', email: '', address: '', city: '', lga: 'Edo', state: 'Edo' });
 
   useEffect(() => {
     let cancelled = false;
@@ -1746,11 +1750,23 @@ function StoreFinderMap({ setNotice }) {
     return () => { cancelled = true; if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; } };
   }, [setNotice]);
 
+  async function loadProspects() {
+    const query = supabase.from('store_prospects')
+      .select('id,store_name,contact_person,phone,email,address,city,lga,state,latitude,longitude,status,review_note,submitted_by,created_at,source_place_id')
+      .order('created_at', { ascending: false }).limit(100);
+    const { data, error } = await query;
+    if (error) { setNotice('Could not load store submissions: ' + error.message); return; }
+    setProspects(data || []);
+  }
+
+  useEffect(() => { loadProspects(); }, [isAdmin, userId]);
+
   async function findStores() {
     const map = mapRef.current;
     if (!map) return;
     setBusy(true);
     setSelectedPlace(null);
+    setShowRegistration(false);
     try {
       const bounds = map.getBounds();
       const south = bounds.getSouth(), west = bounds.getWest(), north = bounds.getNorth(), east = bounds.getEast();
@@ -1764,13 +1780,18 @@ function StoreFinderMap({ setNotice }) {
         type: item.tags?.shop || item.tags?.amenity || 'retail',
         lat: item.lat ?? item.center?.lat,
         lon: item.lon ?? item.center?.lon,
-        address: [item.tags?.['addr:street'], item.tags?.['addr:suburb'], item.tags?.['addr:city']].filter(Boolean).join(', ')
+        address: [item.tags?.['addr:street'], item.tags?.['addr:suburb'], item.tags?.['addr:city']].filter(Boolean).join(', '),
+        city: item.tags?.['addr:city'] || item.tags?.['addr:town'] || item.tags?.['addr:suburb'] || ''
       })).filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lon));
       markerLayerRef.current?.clearLayers();
       places.forEach(place => {
         const marker = window.L.marker([place.lat, place.lon]).addTo(markerLayerRef.current);
         marker.bindPopup('<strong>' + escapeMapText(place.name) + '</strong><br/>' + escapeMapText(place.type.replaceAll('_', ' ')) + (place.address ? '<br/>' + escapeMapText(place.address) : ''));
-        marker.on('click', () => setSelectedPlace(place));
+        marker.on('click', () => {
+          setSelectedPlace(place);
+          setShowRegistration(false);
+          setForm(current => ({ ...current, store_name: place.name === 'Unnamed shop' ? '' : place.name, address: place.address || '', city: place.city || '', state: 'Edo' }));
+        });
       });
       setPlaceCount(places.length);
       setGpsMessage(places.length ? 'Select a map marker to view a discovered business.' : 'No mapped shops found in this map area. Try zooming out or moving the map.');
@@ -1800,7 +1821,8 @@ function StoreFinderMap({ setNotice }) {
     if (!searchText.trim() || !mapRef.current) return;
     setBusy(true);
     try {
-      const response = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(searchText.trim() + ', Edo State, Nigeria'));
+      const queryText = searchText.trim().toLowerCase().includes('edo') ? searchText.trim() + ', Nigeria' : searchText.trim() + ', Edo State, Nigeria';
+      const response = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(queryText));
       if (!response.ok) throw new Error('Location search is temporarily unavailable.');
       const results = await response.json();
       if (!results.length) throw new Error('We could not find that location. Try a town or LGA in Edo State.');
@@ -1809,7 +1831,73 @@ function StoreFinderMap({ setNotice }) {
     finally { setBusy(false); }
   }
 
+  async function submitProspect(event) {
+    event.preventDefault();
+    if (!selectedPlace || !form.store_name.trim()) return;
+    setSaving(true);
+    setNotice('');
+    const payload = {
+      store_name: form.store_name.trim(), contact_person: form.contact_person.trim() || null,
+      phone: form.phone.trim() || null, email: form.email.trim() || null,
+      address: form.address.trim() || null, city: form.city.trim() || null,
+      lga: form.lga.trim() || null, state: form.state.trim() || 'Edo',
+      latitude: selectedPlace.lat, longitude: selectedPlace.lon,
+      source: 'openstreetmap', source_place_id: selectedPlace.id, submitted_by: userId
+    };
+    const { error } = await supabase.from('store_prospects').insert(payload);
+    if (error) setNotice('Store submission failed: ' + error.message);
+    else {
+      setNotice('Store submitted for admin review. It will not enter the registered stores list until approved.');
+      setShowRegistration(false);
+      await loadProspects();
+    }
+    setSaving(false);
+  }
+
+  async function reviewProspect(prospect, decision) {
+    if (!isAdmin || reviewBusy) return;
+    setReviewBusy(prospect.id);
+    setNotice('');
+    if (decision === 'approve') {
+      let duplicate = null;
+      if (prospect.phone) {
+        const byPhone = await supabase.from('stores').select('id,store_name').eq('phone', prospect.phone).limit(1).maybeSingle();
+        if (byPhone.error) { setNotice(byPhone.error.message); setReviewBusy(''); return; }
+        duplicate = byPhone.data;
+      }
+      if (!duplicate) {
+        const byName = await supabase.from('stores').select('id,store_name').ilike('store_name', prospect.store_name.trim()).limit(20);
+        if (byName.error) { setNotice(byName.error.message); setReviewBusy(''); return; }
+        duplicate = (byName.data || []).find(store => String(store.store_name).trim().toLowerCase() === prospect.store_name.trim().toLowerCase());
+      }
+      if (duplicate) {
+        const { error } = await supabase.from('store_prospects').update({ status: 'duplicate', matched_store_id: duplicate.id, reviewed_by: userId, reviewed_at: new Date().toISOString(), review_note: 'Possible match: ' + duplicate.store_name }).eq('id', prospect.id);
+        if (error) setNotice(error.message);
+        else setNotice('Possible duplicate found. The submission was marked as duplicate and was not added.');
+      } else {
+        const { data: store, error: insertError } = await supabase.from('stores').insert({
+          store_name: prospect.store_name, contact_person: prospect.contact_person, phone: prospect.phone,
+          email: prospect.email, address: prospect.address, city: prospect.city, lga: prospect.lga,
+          state: prospect.state || 'Edo', latitude: prospect.latitude, longitude: prospect.longitude, active: true
+        }).select('id').single();
+        if (insertError) setNotice('Could not approve store: ' + insertError.message);
+        else {
+          const { error } = await supabase.from('store_prospects').update({ status: 'approved', matched_store_id: store.id, reviewed_by: userId, reviewed_at: new Date().toISOString() }).eq('id', prospect.id);
+          if (error) setNotice('Store was created, but its review status could not be updated: ' + error.message);
+          else setNotice('Store approved and added to the registered stores list.');
+        }
+      }
+    } else {
+      const { error } = await supabase.from('store_prospects').update({ status: 'rejected', reviewed_by: userId, reviewed_at: new Date().toISOString(), review_note: 'Not approved by administrator.' }).eq('id', prospect.id);
+      if (error) setNotice(error.message);
+      else setNotice('Store submission rejected.');
+    }
+    await loadProspects();
+    setReviewBusy('');
+  }
+
   const routeUrl = selectedPlace ? 'https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=' + selectedPlace.lat + '%2C' + selectedPlace.lon : '';
+  const pending = prospects.filter(item => item.status === 'pending');
   return <div className="store-finder">
     <div className="store-finder-intro"><div><h2>Discover supermarkets and shops around Edo State</h2><p>Explore mapped businesses, use your phone GPS and search by town or area.</p></div><span className="map-source">OpenStreetMap</span></div>
     <div className="store-finder-toolbar">
@@ -1819,8 +1907,28 @@ function StoreFinderMap({ setNotice }) {
     </div>
     <div className="map-status"><span>{gpsMessage}</span><strong>{placeCount} mapped places found</strong></div>
     <div ref={mapElement} className="store-finder-map" aria-label="Map showing shops and supermarkets in Edo State"/>
-    {selectedPlace && <div className="map-place-card"><div><strong>{selectedPlace.name}</strong><span>{selectedPlace.type.replaceAll('_', ' ')}{selectedPlace.address ? ' · ' + selectedPlace.address : ''}</span><small>Coordinates: {selectedPlace.lat.toFixed(5)}, {selectedPlace.lon.toFixed(5)}</small></div><a className="secondary-btn" href={routeUrl} target="_blank" rel="noreferrer">Open directions</a></div>}
-    <div className="map-disclaimer">Map results come from OpenStreetMap community data, so some businesses may be missing or have outdated details. Confirm a store's details before adding it to the CRM. Store registration will be connected in the next stage.</div>
+    {selectedPlace && <div className="map-place-card"><div><strong>{selectedPlace.name}</strong><span>{selectedPlace.type.replaceAll('_', ' ')}{selectedPlace.address ? ' · ' + selectedPlace.address : ''}</span><small>Coordinates: {selectedPlace.lat.toFixed(5)}, {selectedPlace.lon.toFixed(5)}</small></div><div className="map-place-actions"><a className="secondary-btn" href={routeUrl} target="_blank" rel="noreferrer">Open directions</a><button className="primary-small" type="button" onClick={() => setShowRegistration(value => !value)}>{showRegistration ? 'Close form' : 'Add to CRM'}</button></div></div>}
+    {selectedPlace && showRegistration && <form className="store-prospect-form panel" onSubmit={submitProspect}>
+      <div className="panel-heading"><div><h2>Submit new store</h2><p>Check the details before sending this store for admin review.</p></div></div>
+      <div className="store-prospect-grid">
+        <label>Store name *<input required value={form.store_name} onChange={e => setForm({ ...form, store_name: e.target.value })}/></label>
+        <label>Contact person<input value={form.contact_person} onChange={e => setForm({ ...form, contact_person: e.target.value })} placeholder="Store manager or owner"/></label>
+        <label>Phone number<input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="080…"/></label>
+        <label>Email address<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })}/></label>
+        <label className="store-prospect-wide">Address<input value={form.address} onChange={e => setForm({ ...form, address: e.target.value })}/></label>
+        <label>Town / City<input value={form.city} onChange={e => setForm({ ...form, city: e.target.value })}/></label>
+        <label>LGA<input value={form.lga} onChange={e => setForm({ ...form, lga: e.target.value })}/></label>
+      </div>
+      <div className="store-prospect-actions"><span>GPS coordinates will be saved automatically.</span><button className="primary-small" type="submit" disabled={saving}>{saving ? 'Submitting…' : 'Submit for review'}</button></div>
+    </form>}
+    <div className="panel store-prospect-review">
+      <div className="panel-heading"><div><h2>{isAdmin ? 'Store submissions for review' : 'My store submissions'}</h2><p>{isAdmin ? 'Approve new outlets or reject submissions. Possible duplicates are checked first.' : 'Track the stores you have submitted to the administrator.'}</p></div><div className="store-actions"><span className="table-count">{isAdmin ? pending.length + ' pending' : prospects.length + ' submissions'}</span><button className="secondary-btn" type="button" onClick={loadProspects}>Refresh</button></div></div>
+      {prospects.length ? <div className="store-prospect-list">{(isAdmin ? prospects : prospects.filter(item => item.submitted_by === userId)).map(item => <article className="store-prospect-row" key={item.id}>
+        <div className="store-prospect-info"><strong>{item.store_name}</strong><span>{[item.city,item.lga,item.phone].filter(Boolean).join(' · ') || 'No extra contact details'}</span><small>Submitted {new Date(item.created_at).toLocaleDateString('en-NG')} · {item.status}</small>{item.review_note && <small>{item.review_note}</small>}</div>
+        {isAdmin && item.status === 'pending' && <div className="store-prospect-actions"><button className="primary-small" type="button" disabled={!!reviewBusy} onClick={() => reviewProspect(item,'approve')}>{reviewBusy === item.id ? 'Checking…' : 'Approve'}</button><button className="danger-btn" type="button" disabled={!!reviewBusy} onClick={() => reviewProspect(item,'reject')}>Reject</button></div>}
+      </article>)}</div> : <div className="empty-state"><strong>No store submissions yet</strong><span>Choose a map marker and use Add to CRM to submit a new outlet.</span></div>}
+    </div>
+    <div className="map-disclaimer">Map results come from OpenStreetMap community data, so some businesses may be missing or have outdated details. Confirm store details before submitting. New submissions are not added to registered stores until an administrator approves them.</div>
   </div>;
 }
 
