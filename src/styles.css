@@ -457,3 +457,9 @@
 .business-profile-grid input[type="email"],.business-profile-grid input[type="tel"]{width:100%}
 .business-settings .panel-heading{align-items:center}
 @media(max-width:650px){.business-profile-grid{grid-template-columns:1fr}.business-profile-grid .wide-field{grid-column:auto}.business-settings .section-title{align-items:flex-start;gap:10px;flex-direction:column}.business-settings .form-footer{padding-left:15px;padding-right:15px}.business-settings .form-footer button{width:100%;min-height:44px}}
+
+
+/* Push notification activation */
+.push-enable-btn{min-height:34px;padding:0 12px;border:1px solid #cfe0d3;border-radius:8px;background:#f3f8f4;color:#24583d;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}
+.push-enable-btn:disabled{opacity:.6;cursor:wait}
+@media(max-width:640px){.push-enable-btn{font-size:10px;padding:0 8px;min-height:32px}}
