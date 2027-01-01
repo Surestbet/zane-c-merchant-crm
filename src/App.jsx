@@ -1349,7 +1349,15 @@ function StoreFinancialSummary({ setNotice }) {
     const monthStart = lagosToday.slice(0, 7) + '-01';
     const [year, month] = monthStart.split('-').map(Number);
     const nextMonthStart = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
-    const [storeResult, reportResult, invoiceResult, monthInvoiceResult, monthCollectionResult, allInvoiceStoreResult] = await Promise.all([
+    const refreshReportResult = await supabase.rpc('refresh_monthly_reports');
+    if (refreshReportResult.error) {
+      setNotice(refreshReportResult.error.message);
+      setRows([]);
+      setInvoices([]);
+      setBusy(false);
+      return;
+    }
+    const [storeResult, reportResult, invoiceResult, monthInvoiceResult, monthCollectionResult, allInvoiceStoreResult, monthlyReportResult] = await Promise.all([
       supabase.from('stores').select('id,store_name,city,lga,state,active').order('store_name'),
       supabase.from('invoice_financial_report')
         .select('store_id,target,invoice_amount,total_collected,outstanding,overdue_amount'),
@@ -1367,10 +1375,12 @@ function StoreFinancialSummary({ setNotice }) {
         .select('invoice_id,amount')
         .gte('payment_date', monthStart)
         .lt('payment_date', nextMonthStart),
-      supabase.from('sales_invoices').select('id,store_id')
+      supabase.from('sales_invoices').select('id,store_id'),
+      supabase.from('monthly_reports').select('outstanding_balance,overdue_balance')
+        .eq('month_start', monthStart).maybeSingle()
     ]);
-    if (storeResult.error || reportResult.error || invoiceResult.error || monthInvoiceResult.error || monthCollectionResult.error || allInvoiceStoreResult.error) {
-      setNotice([storeResult.error, reportResult.error, invoiceResult.error, monthInvoiceResult.error, monthCollectionResult.error, allInvoiceStoreResult.error].filter(Boolean).map(e => e.message).join(' · '));
+    if (storeResult.error || reportResult.error || invoiceResult.error || monthInvoiceResult.error || monthCollectionResult.error || allInvoiceStoreResult.error || monthlyReportResult.error) {
+      setNotice([storeResult.error, reportResult.error, invoiceResult.error, monthInvoiceResult.error, monthCollectionResult.error, allInvoiceStoreResult.error, monthlyReportResult.error].filter(Boolean).map(e => e.message).join(' · '));
       setRows([]);
       setInvoices([]);
       setBusy(false);
@@ -1443,6 +1453,8 @@ function StoreFinancialSummary({ setNotice }) {
     sales: sum.sales + store.sales, collected: sum.collected + store.collected,
     outstanding: sum.outstanding + store.outstanding, overdue: sum.overdue + store.overdue
   }), { stores: 0, invoices: 0, sales: 0, collected: 0, outstanding: 0, overdue: 0 });
+  const companyOutstanding = Number(companyBalances?.outstanding_balance ?? totals.outstanding);
+  const companyOverdue = Number(companyBalances?.overdue_balance ?? totals.overdue);
   const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
   return <div className="stores-workspace">
