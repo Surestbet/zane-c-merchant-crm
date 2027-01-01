@@ -251,12 +251,26 @@ export default function App() {
   }
 
   async function enablePushNotifications() {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-      setNotice('Push notifications are not supported by this browser. Try Chrome on Android.');
-      return;
-    }
     setPushBusy(true);
     setNotice('');
+    if (window.AndroidFcm && session?.user?.id && session?.access_token) {
+      window.__zaneFcmResult = (success, message) => {
+        setNotice(message || (success ? 'Android notifications are enabled on this phone.' : 'Could not enable Android notifications.'));
+        setPushBusy(false);
+      };
+      try {
+        window.AndroidFcm.enable(session.user.id, session.access_token);
+      } catch (error) {
+        setNotice(error?.message || 'Could not start Android notification setup.');
+        setPushBusy(false);
+      }
+      return;
+    }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      setNotice('Push notifications are not supported by this browser. Try Chrome on Android.');
+      setPushBusy(false);
+      return;
+    }
     try {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') throw new Error('Please allow notifications in your browser settings.');
