@@ -14,6 +14,7 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     private static final String CRM_URL = "https://surestbet.github.io/zane-c-merchant-crm/";
+    private static final String SUPABASE_HOST = "pkgxchjqghscdybpjycb.supabase.co";
     private static final int FILE_CHOOSER_REQUEST = 4102;
 
     private WebView webView;
@@ -25,6 +26,7 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
         CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
@@ -34,6 +36,7 @@ public class MainActivity extends Activity {
         webView.getSettings().setSupportZoom(false);
         webView.getSettings().setAllowFileAccess(false);
         webView.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
+        webView.getSettings().setSupportMultipleWindows(false);
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -70,9 +73,11 @@ public class MainActivity extends Activity {
     private boolean openUrl(Uri uri) {
         String scheme = uri.getScheme();
         String host = uri.getHost();
-        if ("https".equalsIgnoreCase(scheme) && "surestbet.github.io".equalsIgnoreCase(host)) {
-            return false;
-        }
+        boolean trustedHttpsHost = "https".equalsIgnoreCase(scheme)
+                && ("surestbet.github.io".equalsIgnoreCase(host)
+                || SUPABASE_HOST.equalsIgnoreCase(host));
+        if (trustedHttpsHost) return false;
+
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, uri));
         } catch (ActivityNotFoundException ignored) {
