@@ -121,7 +121,7 @@ public class MainActivity extends Activity {
             new Thread(() -> {
                 HttpURLConnection connection = null;
                 try {
-                    URL url = new URL(SUPABASE_URL + "/rest/v1/fcm_tokens?on_conflict=token");
+                    URL url = new URL(SUPABASE_URL + "/rest/v1/rpc/register_fcm_token");
                     connection = (HttpURLConnection) url.openConnection();
                     connection.setRequestMethod("POST");
                     connection.setConnectTimeout(15000);
@@ -130,14 +130,9 @@ public class MainActivity extends Activity {
                     connection.setRequestProperty("Content-Type", "application/json");
                     connection.setRequestProperty("apikey", SUPABASE_ANON_KEY);
                     connection.setRequestProperty("Authorization", "Bearer " + accessToken);
-                    connection.setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal");
                     JSONObject body = new JSONObject();
-                    body.put("user_id", userId);
-                    body.put("token", token);
-                    body.put("platform", "android");
-                    java.text.SimpleDateFormat formatter = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US);
-                    formatter.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
-                    body.put("updated_at", formatter.format(new java.util.Date()));
+                    body.put("p_token", token);
+                    body.put("p_platform", "android");
                     byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
                     try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
                     int status = connection.getResponseCode();
