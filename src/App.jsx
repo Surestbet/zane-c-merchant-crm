@@ -212,7 +212,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <aside className={mobileMenu ? 'sidebar open' : 'sidebar'}>
-        <div className="brand"><div className="brand-mark">Z</div><div><strong>ZANE C</strong><span>MERCHANT ENTERPRISE</span></div><button className="close-menu" onClick={() => setMobileMenu(false)}><X size={20}/></button></div>
+        <div className="brand"><img className="brand-full-logo" src={import.meta.env.BASE_URL + "brand-full.svg"} alt="ZANE C Merchant Enterprise CRM"/><button className="close-menu" onClick={() => setMobileMenu(false)} aria-label="Close menu"><X size={20}/></button></div>
         <div className="workspace-label">WORKSPACE</div>
         <nav>{navItems.filter(([label]) => isAdmin || !['Representatives','Settings','User & Access Management','Representative Activity & Visits','Excel Import'].includes(label)).map(([label, Icon]) => <button key={label} className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(label); setMobileMenu(false); }}><Icon size={18}/><span>{label}</span></button>)}</nav>
         <div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{profile.full_name || profile.email}</strong><span>{isAdmin ? 'Administrator' : 'Sales representative'}</span></div><button title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
