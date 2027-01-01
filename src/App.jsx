@@ -1254,7 +1254,11 @@ function StoreFinancialSummary({ setNotice }) {
   async function loadSummary() {
     setBusy(true);
     setNotice('');
-    const [storeResult, reportResult, invoiceResult] = await Promise.all([
+    const lagosToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+    const monthStart = lagosToday.slice(0, 7) + '-01';
+    const [year, month] = monthStart.split('-').map(Number);
+    const nextMonthStart = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+    const [storeResult, reportResult, invoiceResult, monthInvoiceResult, monthCollectionResult] = await Promise.all([
       supabase.from('stores').select('id,store_name,city,lga,state,active').order('store_name'),
       supabase.from('invoice_financial_report')
         .select('store_id,target,invoice_amount,total_collected,outstanding,overdue_amount'),
@@ -1262,10 +1266,19 @@ function StoreFinancialSummary({ setNotice }) {
         .select('id,store_id,invoice_number,supplied_date,achievement,is_opening_balance')
         .eq('is_opening_balance', false)
         .not('supplied_date', 'is', null)
-        .order('supplied_date', { ascending: false })
+        .order('supplied_date', { ascending: false }),
+      supabase.from('sales_invoices')
+        .select('id,store_id,achievement')
+        .eq('is_opening_balance', false)
+        .gte('supplied_date', monthStart)
+        .lt('supplied_date', nextMonthStart),
+      supabase.from('collections')
+        .select('invoice_id,amount')
+        .gte('payment_date', monthStart)
+        .lt('payment_date', nextMonthStart)
     ]);
-    if (storeResult.error || reportResult.error || invoiceResult.error) {
-      setNotice([storeResult.error, reportResult.error, invoiceResult.error].filter(Boolean).map(e => e.message).join(' · '));
+    if (storeResult.error || reportResult.error || invoiceResult.error || monthInvoiceResult.error || monthCollectionResult.error) {
+      setNotice([storeResult.error, reportResult.error, invoiceResult.error, monthInvoiceResult.error, monthCollectionResult.error].filter(Boolean).map(e => e.message).join(' · '));
       setRows([]);
       setInvoices([]);
       setBusy(false);
@@ -1284,12 +1297,27 @@ function StoreFinancialSummary({ setNotice }) {
       current.overdue += Number(invoice.overdue_amount || 0);
       totals.set(invoice.store_id, current);
     }
+    const currentMonthByStore = new Map();
+    const monthInvoiceStore = new Map((monthInvoiceResult.data || []).map(invoice => [invoice.id, invoice.store_id]));
+    for (const invoice of (monthInvoiceResult.data || [])) {
+      const current = currentMonthByStore.get(invoice.store_id) || { sales: 0, collected: 0 };
+      current.sales += Number(invoice.achievement || 0);
+      currentMonthByStore.set(invoice.store_id, current);
+    }
+    for (const payment of (monthCollectionResult.data || [])) {
+      const storeId = monthInvoiceStore.get(payment.invoice_id);
+      if (!storeId) continue;
+      const current = currentMonthByStore.get(storeId) || { sales: 0, collected: 0 };
+      current.collected += Number(payment.amount || 0);
+      currentMonthByStore.set(storeId, current);
+    }
     setRows((storeResult.data || []).map(store => {
       const financial = totals.get(store.id) || {
         invoice_count: 0, target: 0, sales: 0, collected: 0, outstanding: 0, overdue: 0
       };
-      return { ...store, ...financial,
-        achievement_percentage: financial.target > 0 ? (financial.sales / financial.target) * 100 : 0 };
+      const currentMonth = currentMonthByStore.get(store.id) || { sales: 0, collected: 0 };
+      return { ...store, ...financial, sales: currentMonth.sales, collected: currentMonth.collected,
+        achievement_percentage: financial.target > 0 ? (currentMonth.sales / financial.target) * 100 : 0 };
     }));
     setInvoices(invoiceResult.data || []);
     setBusy(false);
@@ -1347,15 +1375,15 @@ function StoreFinancialSummary({ setNotice }) {
       {busy && rows.length === 0 ? <div className="empty-state">Loading store financial records…</div> : filtered.length ? <div className="table-scroll"><table className="store-year-table"><thead><tr><th>Store</th>{monthNames.map(month => <th className="right" key={month}>{month}</th>)}<th className="right">Year total</th></tr></thead><tbody>{filtered.map(store => <tr key={store.id}><td><strong>{store.store_name}</strong><small className="store-year-location">{[store.city,store.lga].filter(Boolean).join(', ') || '—'}</small>{store.active === false && <small className="store-year-location">Inactive</small>}</td>{monthNames.map((month,index) => <td className="right" key={month}>{money(storeMonthSales.get(store.id + ':' + (index + 1)) || 0)}</td>)}<td className="right amount"><strong>{money(storeYearSales.get(store.id) || 0)}</strong></td></tr>)}</tbody><tfoot><tr><th>Company total</th>{monthlyTotals.map((amount,index) => <th className="right" key={index}>{money(amount)}</th>)}<th className="right">{money(annualSales)}</th></tr></tfoot></table></div> : <div className="empty-state"><div className="empty-icon"><Store size={23}/></div><strong>{search ? 'No matching stores' : 'No store records found'}</strong><span>{search ? 'Try another store or location.' : 'Add stores and record invoices to see their financial summaries.'}</span></div>}
     </div>
     <div className="panel">
-      <div className="panel-heading"><div><h2>Current account balances</h2><p>All-time invoice sales, collections and unpaid balances.</p></div><span className="table-count">{totals.stores} stores · {totals.invoices} invoices</span></div>
+      <div className="panel-heading"><div><h2>Current account balances</h2><p>Current-month sales and collections; full outstanding and overdue balances.</p></div><span className="table-count">{totals.stores} stores · {totals.invoices} invoices</span></div>
       <div className="stats-grid store-balance-grid">
-        <div className="stat-card"><div className="stat-top"><span>Total sales</span><div className="stat-icon"><CreditCard size={18}/></div></div><strong>{money(totals.sales)}</strong><small>All-time supplies to listed stores</small></div>
-        <div className="stat-card"><div className="stat-top"><span>Collections</span><div className="stat-icon"><Wallet size={18}/></div></div><strong>{money(totals.collected)}</strong><small>Payments allocated to invoices</small></div>
+        <div className="stat-card"><div className="stat-top"><span>Total sales</span><div className="stat-icon"><CreditCard size={18}/></div></div><strong>{money(totals.sales)}</strong><small>Supplies recorded this month</small></div>
+        <div className="stat-card"><div className="stat-top"><span>Collections</span><div className="stat-icon"><Wallet size={18}/></div></div><strong>{money(totals.collected)}</strong><small>Payments received this month</small></div>
         <div className="stat-card"><div className="stat-top"><span>Outstanding</span><div className="stat-icon"><ArrowDownToLine size={18}/></div></div><strong>{money(totals.outstanding)}</strong><small>Unpaid invoice balances</small></div>
         <div className="stat-card"><div className="stat-top"><span>Overdue</span><div className="stat-icon"><AlertCircle size={18}/></div></div><strong>{money(totals.overdue)}</strong><small>Unpaid amounts past due date</small></div>
       </div>
     </div>
-    <div className="info-note"><CheckCircle2 size={18}/><span><strong>How the figures are calculated.</strong> Monthly and annual purchases use each invoice’s achievement amount and supply date. Opening balances are excluded so only actual supplied sales are counted. Collections and outstanding balances remain based on invoice-linked payments.</span></div>
+    <div className="info-note"><CheckCircle2 size={18}/><span><strong>How the figures are calculated.</strong> Sales and collections in Current account balances show this month only. Outstanding and overdue remain full account balances, including brought-forward amounts. Monthly and annual purchase history above uses invoice supply dates.</span></div>
   </div>;
 }
 
