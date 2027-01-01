@@ -6,7 +6,7 @@ import {
   Activity, AlertCircle, ArrowDownToLine, Building2, CalendarDays, MapPinned, LocateFixed,
   CheckCircle2, ChevronDown, ClipboardList, CreditCard, LayoutDashboard,
   LogOut, Menu, MessageCircle, Plus, Search, Settings, Store, Users,
-  Wallet, X, Target, TrendingUp, PhoneCall, FileText, Trophy, ShieldCheck, Trash2
+  Wallet, X, Target, TrendingUp, PhoneCall, FileText, Trophy, ShieldCheck, Trash2, Moon, Sun
 } from 'lucide-react';
 
 const VAPID_PUBLIC_KEY = 'BNN-hcbHYkWys0efmvhHvLHHSviuxIn8RWl7XjFO9BbmQxF6eHl1eprZz5rhvMjGkSRQMa1kLDeK7w2irt-tzHs';
@@ -59,6 +59,14 @@ export default function App() {
   const [monthlySales, setMonthlySales] = useState(0);
   const [savingTarget, setSavingTarget] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => {
+    try { return window.localStorage.getItem('zane-crm:theme') === 'dark'; } catch { return false; }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
+    try { window.localStorage.setItem('zane-crm:theme', darkMode ? 'dark' : 'light'); } catch { /* Theme still works for this session. */ }
+  }, [darkMode]);
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -297,7 +305,7 @@ export default function App() {
       </aside>
       {mobileMenu && <button className="scrim" onClick={() => setMobileMenu(false)} aria-label="Close menu"/>}
       <main className="main-area">
-        <header className="topbar"><button className="menu-toggle" onClick={() => setMobileMenu(true)}><Menu/></button><div className="breadcrumb">ZANE C MERCHANT <span>/</span> {page}</div><div className="topbar-right"><span className="role-pill">{isAdmin ? 'ADMIN' : 'REPRESENTATIVE'}</span><button type="button" className="push-enable-btn" onClick={enablePushNotifications} disabled={pushBusy}>{pushBusy ? 'Enabling…' : 'Enable alerts'}</button><button type="button" className="header-avatar-button" onClick={() => avatarInputRef.current?.click()} title="Upload or change profile picture" disabled={avatarBusy}>
+        <header className="topbar"><button className="menu-toggle" onClick={() => setMobileMenu(true)}><Menu/></button><div className="breadcrumb">ZANE C MERCHANT <span>/</span> {page}</div><div className="topbar-right"><button type="button" className="theme-toggle" onClick={() => setDarkMode(value => !value)} aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'} title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>{darkMode ? <Sun size={17}/> : <Moon size={17}/>}<span>{darkMode ? 'Light' : 'Dark'}</span></button><span className="role-pill">{isAdmin ? 'ADMIN' : 'REPRESENTATIVE'}</span><button type="button" className="push-enable-btn" onClick={enablePushNotifications} disabled={pushBusy}>{pushBusy ? 'Enabling…' : 'Enable alerts'}</button><button type="button" className="header-avatar-button" onClick={() => avatarInputRef.current?.click()} title="Upload or change profile picture" disabled={avatarBusy}>
           {profile.avatar_url ? <img className="avatar small avatar-image" src={profile.avatar_url} alt="Profile"/> : <span className="avatar small">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</span>}
           <span className="avatar-edit-mark">{avatarBusy ? '…' : '＋'}</span>
         </button>
