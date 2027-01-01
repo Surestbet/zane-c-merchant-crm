@@ -1,0 +1,1 @@
+Android APK build is configured in GitHub Actions. Run the Build ZANE C CRM Android APK workflow to produce a shareable APK.
