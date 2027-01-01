@@ -23,11 +23,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        CookieManager cookies = CookieManager.getInstance();
-        cookies.setAcceptCookie(true);
-        cookies.setAcceptThirdPartyCookies(null, true);
-
         webView = new WebView(this);
+        CookieManager.getInstance().setAcceptCookie(true);
         webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
@@ -54,9 +51,8 @@ public class MainActivity extends Activity {
                     FileChooserParams params) {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = callback;
-                Intent intent = params.createIntent();
                 try {
-                    startActivityForResult(intent, FILE_CHOOSER_REQUEST);
+                    startActivityForResult(params.createIntent(), FILE_CHOOSER_REQUEST);
                     return true;
                 } catch (ActivityNotFoundException exception) {
                     filePathCallback = null;
@@ -66,9 +62,7 @@ public class MainActivity extends Activity {
         });
 
         setContentView(webView);
-        if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
-            // Keep the current CRM page when Android recreates the activity.
-        } else {
+        if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl(CRM_URL);
         }
     }
@@ -82,7 +76,6 @@ public class MainActivity extends Activity {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, uri));
         } catch (ActivityNotFoundException ignored) {
-            // Leave unsupported links inside the CRM WebView.
             return false;
         }
         return true;
