@@ -2060,6 +2060,7 @@ function FollowUpCentre({ isAdmin, setNotice }) {
   const [filter, setFilter] = useState('pending');
   const [busy, setBusy] = useState(false);
   const [editingOutcomeId, setEditingOutcomeId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [outcomeForm, setOutcomeForm] = useState({ call_result: 'answered', customer_response: '', commitment: '', next_follow_up_date: '' });
   const [form, setForm] = useState({
     store_id: '', follow_up_type: 'payment',
@@ -2125,8 +2126,6 @@ function FollowUpCentre({ isAdmin, setNotice }) {
   }
 
   async function deleteFollowup(item) {
-    const storeName = item.stores?.store_name || stores.find(row => row.id === item.store_id)?.store_name || 'this store';
-    if (!window.confirm('Delete the follow-up for ' + storeName + '? This cannot be undone.')) return;
     setBusy(true);
     const { error } = await supabase.from('store_followups').delete().eq('id', item.id);
     if (error) {
@@ -2135,6 +2134,7 @@ function FollowUpCentre({ isAdmin, setNotice }) {
       return;
     }
     setNotice('Follow-up task deleted.');
+    setConfirmDeleteId(null);
     await loadFollowups();
     setBusy(false);
   }
@@ -2228,7 +2228,7 @@ function FollowUpCentre({ isAdmin, setNotice }) {
             <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setEditingOutcomeId(null)}>Cancel</button><button type="button" className="primary-small" disabled={busy} onClick={() => saveCallOutcome(item)}>{busy ? 'Saving…' : 'Save call record'}</button></div>
           </div>}
           {item.follow_up_type === 'payment' && <div className="followup-balance"><span>Outstanding balance</span><strong>{money(balance.outstanding)}</strong>{balance.overdue > 0 && <small>{money(balance.overdue)} overdue</small>}</div>}
-          <div className="followup-actions"><button className="secondary-btn" disabled={busy} onClick={() => editingOutcomeId === item.id ? setEditingOutcomeId(null) : openOutcomeEditor(item)}>{editingOutcomeId === item.id ? 'Close call record' : item.call_result || item.customer_response || item.commitment ? 'Edit call record' : 'Record call outcome'}</button>{item.status === 'pending' ? <button className="primary-small" disabled={busy} onClick={() => updateFollowup(item, 'completed')}><CheckCircle2 size={14}/> Mark complete</button> : item.status === 'completed' ? <button className="secondary-btn" disabled={busy} onClick={() => updateFollowup(item, 'pending')}>Reopen</button> : null}{call && <a className="followup-call" href={call}><PhoneCall size={14}/> Call store</a>}{wa && <a className="followup-whatsapp" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14}/> WhatsApp</a>}<button type="button" className="secondary-btn followup-delete" disabled={busy} onClick={() => deleteFollowup(item)}><Trash2 size={14}/> Delete</button></div>
+          <div className="followup-actions"><button className="secondary-btn" disabled={busy} onClick={() => editingOutcomeId === item.id ? setEditingOutcomeId(null) : openOutcomeEditor(item)}>{editingOutcomeId === item.id ? 'Close call record' : item.call_result || item.customer_response || item.commitment ? 'Edit call record' : 'Record call outcome'}</button>{item.status === 'pending' ? <button className="primary-small" disabled={busy} onClick={() => updateFollowup(item, 'completed')}><CheckCircle2 size={14}/> Mark complete</button> : item.status === 'completed' ? <button className="secondary-btn" disabled={busy} onClick={() => updateFollowup(item, 'pending')}>Reopen</button> : null}{call && <a className="followup-call" href={call}><PhoneCall size={14}/> Call store</a>}{wa && <a className="followup-whatsapp" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14}/> WhatsApp</a>}{confirmDeleteId === item.id ? <><span className="followup-delete-prompt">Delete this task?</span><button type="button" className="secondary-btn followup-delete" disabled={busy} onClick={() => deleteFollowup(item)}>{busy ? 'Deleting…' : 'Confirm delete'}</button><button type="button" className="secondary-btn" disabled={busy} onClick={() => setConfirmDeleteId(null)}>Keep task</button></> : <button type="button" className="secondary-btn followup-delete" disabled={busy} onClick={() => setConfirmDeleteId(item.id)}><Trash2 size={14}/> Delete</button>}</div>
         </article>;
       })}</div> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={23}/></div><strong>{busy ? 'Loading follow-ups…' : 'No follow-up tasks found'}</strong><span>Schedule a payment, order or relationship follow-up to get started.</span></div>}
     </div>
