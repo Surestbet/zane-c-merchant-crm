@@ -56,17 +56,25 @@ jobs:
         working-directory: android-app
         run: gradle --no-daemon clean assembleDebug
 
-      - name: Validate APK
+      - name: Validate APK contents
         run: |
           APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           SIZE=$(stat -c%s "$APK")
           echo "APK size: $SIZE bytes"
-          if [ "$SIZE" -lt 100000 ]; then
-            echo "APK is unexpectedly small; refusing to publish."
+          echo "APK archive contents:"
+          unzip -l "$APK"
+          echo "Android package details:"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 8
+          unzip -l "$APK" | grep -Eq '[[:space:]]classes\\.dex$' || {
+            echo "APK is missing compiled application code (classes.dex)."
             exit 1
-          fi
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 5
+          }
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -Fq "package: name='com.zanecmerchant.crm'" || {
+            echo "APK package name is incorrect."
+            exit 1
+          }
+          echo "APK contains compiled code and the expected CRM package."
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
