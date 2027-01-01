@@ -121,7 +121,7 @@ export default function App() {
       const [stores, invoices, report, recent, target, monthInvoices, monthCollections] = await Promise.all([
         supabase.from('stores').select('id', { count: 'exact', head: true }),
         supabase.from('sales_invoices').select('id', { count: 'exact', head: true }),
-        supabase.from('invoice_financial_report').select('outstanding,overdue_amount'),
+        profile.role === 'admin' ? supabase.from('invoice_financial_report').select('outstanding,overdue_amount') : supabase.rpc('get_representative_company_financial_totals'),
         supabase.from('sales_invoices').select('id,invoice_number,supplied_date,achievement,store_id,is_opening_balance,stores(store_name)').gte('created_at', todayStart).lt('created_at', tomorrowStart).order('created_at', { ascending: false }),
         supabase.from('monthly_sales_targets').select('target_amount').eq('month_start', monthStart).maybeSingle(),
         supabase.from('sales_invoices').select('achievement').gte('supplied_date', monthStart).lt('supplied_date', nextMonthStart).eq('is_opening_balance', false),
@@ -130,14 +130,15 @@ export default function App() {
       const queryErrors = [stores.error, invoices.error, report.error, recent.error, target.error, monthInvoices.error, monthCollections.error].filter(Boolean);
       if (queryErrors.length) throw new Error(queryErrors.map(error => error.message).join(' · '));
       const rows = report.data || [];
+      const companyTotals = profile.role === 'admin' ? null : (rows[0] || {});
       const monthlySalesTotal = (monthInvoices.data || []).reduce((total, row) => total + Number(row.achievement || 0), 0);
       setStats({
         stores: stores.count || 0,
         invoices: invoices.count || 0,
         sales: monthlySalesTotal,
         collections: (monthCollections.data || []).reduce((total, row) => total + Number(row.amount || 0), 0),
-        outstanding: rows.reduce((a, r) => a + Number(r.outstanding || 0), 0),
-        overdue: rows.reduce((a, r) => a + Number(r.overdue_amount || 0), 0)
+        outstanding: companyTotals ? Number(companyTotals.outstanding_total || 0) : rows.reduce((a, r) => a + Number(r.outstanding || 0), 0),
+        overdue: companyTotals ? Number(companyTotals.overdue_total || 0) : rows.reduce((a, r) => a + Number(r.overdue_amount || 0), 0)
       });
       setRecentInvoices(recent.data || []);
       setMonthlyTarget(Number(target.data?.target_amount || 0));
@@ -344,8 +345,8 @@ function Overview({ stats, recentInvoices, isAdmin, refresh, refreshing, monthly
     ['Invoices', stats.invoices, ClipboardList, 'Recorded supply invoices', 'number'],
     ['Monthly sales', money(stats.sales), CreditCard, 'Supplies recorded this month', 'money'],
     ['Monthly collections', money(stats.collections), Wallet, 'Payments received this month', 'money'],
-    ['Outstanding', money(stats.outstanding), ArrowDownToLine, 'Unpaid invoice balances', 'money'],
-    ['Overdue', money(stats.overdue), AlertCircle, 'Outstanding past due date', 'money']
+    ['Outstanding', money(stats.outstanding), ArrowDownToLine, isAdmin ? 'Unpaid invoice balances' : 'All stores · balances carried forward', 'money'],
+    ['Overdue', money(stats.overdue), AlertCircle, isAdmin ? 'Outstanding past due date' : 'All stores · original due dates retained', 'money']
   ];
   return <><div className="section-title"><div><h2>Business summary</h2><p>Figures update from your CRM records.</p></div><button className="secondary-btn" type="button" onClick={refresh} disabled={refreshing} aria-busy={refreshing}><Activity size={16} className={refreshing ? "refreshing-icon" : ""}/> {refreshing ? "Refreshing…" : "Refresh"}</button></div><section className="monthly-target-panel"><div className="monthly-target-heading"><div><span className="monthly-target-kicker"><Target size={15}/> MONTHLY BUSINESS TARGET</span><h2>{monthLabel}</h2><p>Sales are counted by invoice supply date.</p></div>{isAdmin && <form className="monthly-target-form" onSubmit={e => { e.preventDefault(); saveMonthlyTarget(targetInput); }}><label htmlFor="monthly-business-target">Set monthly target (₦)</label><div><input id="monthly-business-target" type="number" min="0" step="0.01" value={targetInput} onChange={e => setTargetInput(e.target.value)} placeholder="Enter target amount"/><button className="primary-small" type="submit" disabled={savingTarget}>{savingTarget ? 'Saving…' : 'Save target'}</button></div></form>}</div><div className="monthly-target-metrics"><div><span>Monthly target</span><strong>{money(monthlyTarget)}</strong></div><div><span>Sales achieved</span><strong>{money(monthlySales)}</strong></div><div><span>Remaining</span><strong>{money(remainingTarget)}</strong></div><div><span>Achievement</span><strong>{monthlyTarget > 0 ? targetProgress.toFixed(1) + '%' : 'Not set'}</strong></div></div><div className="monthly-target-track"><div style={{ width: Math.min(targetProgress, 100) + '%' }}/></div>{monthlyTarget <= 0 && <p className="monthly-target-hint">The administrator has not entered a target for this month yet.</p>}</section><div className="stats-grid">{cards.map(([label, value, Icon, desc]) => <div className="stat-card" key={label}><div className="stat-top"><span>{label}</span><div className="stat-icon"><Icon size={18}/></div></div><strong>{value}</strong><small>{desc}</small></div>)}</div><div className="panel"><div className="panel-heading"><div><h2>Recent sales invoices</h2><p>Latest invoices entered into the system</p></div><span className="table-count">{recentInvoices.length} records</span></div>{recentInvoices.length ? <div className="table-scroll"><table><thead><tr><th>Record type</th><th>Reference</th><th>Store</th><th>Supply date</th><th className="right">Amount</th></tr></thead><tbody>{recentInvoices.map(row => <tr key={row.id}><td>{row.is_opening_balance ? 'Opening balance' : 'New sale'}</td><td className="invoice-no">{row.invoice_number || '—'}</td><td>{row.stores?.store_name || 'Store'}</td><td>{row.supplied_date || (row.is_opening_balance ? 'Brought forward' : '—')}</td><td className="right amount">{money(row.achievement)}</td></tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={23}/></div><strong>No invoices recorded yet</strong><span>Once the administrator imports or adds sales, they will appear here.</span></div>}</div><div className="info-note"><CheckCircle2 size={18}/><span><strong>Financial tracking is connected.</strong> Outstanding and overdue figures are calculated from invoice-linked collections and due dates.</span></div></>;
 }
