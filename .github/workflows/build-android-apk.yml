@@ -62,39 +62,23 @@ jobs:
           test -s "$APK"
           SIZE=$(stat -c%s "$APK")
           echo "APK size: $SIZE bytes"
-          echo "APK archive contents:"
           unzip -l "$APK"
-          echo "Android package details:"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 8
+
           unzip -l "$APK" | grep -Eq '[[:space:]]classes[0-9]*[.]dex$' || {
-            echo "APK is missing compiled application code (classes.dex)."
+            echo "APK is missing compiled application code."
             exit 1
           }
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -Fq "package: name='com.zanecmerchant.crm'" || {
             echo "APK package name is incorrect."
             exit 1
           }
+
           DEX_STRINGS=$(mktemp)
-          for DEX in $(unzip -Z1 "$APK" | grep -E '^classes[0-9]*[.]dex
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: zane-c-merchant-crm-android-v${{ steps.version.outputs.name }}
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
-
-      - name: Publish shareable APK release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: android-v${{ steps.version.outputs.name }}
-          name: ZANE C CRM Android v${{ steps.version.outputs.name }}
-          prerelease: true
-          make_latest: false
-          files: android-app/app/build/outputs/apk/debug/app-debug.apk
-); do
+          while IFS= read -r DEX; do
             unzip -p "$APK" "$DEX" | strings >> "$DEX_STRINGS"
-          done
+          done < <(unzip -Z1 "$APK" | grep -E '^classes[0-9]*[.]dex$')
+
           grep -Fq 'Lcom/zanecmerchant/crm/MainActivity;' "$DEX_STRINGS" || {
             echo "APK does not contain the CRM MainActivity."
             exit 1
@@ -108,7 +92,7 @@ jobs:
             exit 1
           fi
           rm -f "$DEX_STRINGS"
-          echo "APK contains the CRM MainActivity and embedded WebView; pull-to-refresh library is absent."
+          echo "APK contains MainActivity and WebView; pull-to-refresh library is absent."
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
