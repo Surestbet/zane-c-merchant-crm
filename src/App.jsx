@@ -43,6 +43,7 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
   const [stats, setStats] = useState({ stores: 0, invoices: 0, sales: 0, collections: 0, outstanding: 0, overdue: 0 });
   const [recentInvoices, setRecentInvoices] = useState([]);
   const [monthlyTarget, setMonthlyTarget] = useState(0);
@@ -159,9 +160,17 @@ export default function App() {
 
   async function signIn(e) {
     e.preventDefault();
+    if (signingIn) return;
+    setSigningIn(true);
     setNotice('');
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setNotice(error.message);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) setNotice(error.message);
+    } catch (error) {
+      setNotice(error?.message || 'Unable to sign in. Please check your connection and try again.');
+    } finally {
+      setSigningIn(false);
+    }
   }
 
   async function uploadAvatar(event) {
@@ -223,7 +232,7 @@ export default function App() {
 
   if (!supabase) return <SetupScreen />;
   if (loading) return <div className="loading-screen"><img className="loading-brand-logo" src={import.meta.env.BASE_URL + "brand-full.svg?v=1.2.0"} alt="ZANE C Merchant Enterprise CRM"/><p>Loading your CRM…</p></div>;
-  if (!session) return <LoginScreen email={email} setEmail={setEmail} password={password} setPassword={setPassword} signIn={signIn} notice={notice} />;
+  if (!session) return <LoginScreen email={email} setEmail={setEmail} password={password} setPassword={setPassword} signIn={signIn} signingIn={signingIn} notice={notice} />;
   if (!profile || !profile.active) return <div className="login-wrap"><div className="login-card"><div className="brand-mark">Z</div><h1>Account access pending</h1><p>Your login is recognised, but an active CRM profile was not found. Please ask the administrator to check your profile.</p><button className="primary-btn" onClick={signOut}>Sign out</button>{notice && <p className="notice">{notice}</p>}</div></div>;
 
   const isAdmin = profile.role === 'admin';
@@ -256,8 +265,8 @@ function SetupScreen() {
   return <div className="login-wrap"><div className="login-card"><div className="brand-mark">Z</div><p className="eyebrow">INITIAL SETUP</p><h1>Connect your CRM</h1><p>The app files are ready. Add your Supabase project URL and publishable (anon) key to the hosting environment to connect the database.</p><p className="muted">Do not use a service_role key or secret key in the website.</p></div></div>;
 }
 
-function LoginScreen({ email, setEmail, password, setPassword, signIn, notice }) {
-  return <div className="login-wrap"><form className="login-card" onSubmit={signIn}><div className="brand-mark">Z</div><p className="eyebrow">ZANE C MERCHANT ENTERPRISE</p><h1>Welcome back</h1><p className="muted">Sign in to your business workspace.</p><label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@company.com" required/></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" required/></label><button className="primary-btn" type="submit">Sign in</button>{notice && <p className="notice">{notice}</p>}<p className="login-foot">Authorised team members only</p></form></div>;
+function LoginScreen({ email, setEmail, password, setPassword, signIn, signingIn, notice }) {
+  return <div className="login-wrap"><form className="login-card" onSubmit={signIn}><div className="brand-mark">Z</div><p className="eyebrow">ZANE C MERCHANT ENTERPRISE</p><h1>Welcome back</h1><p className="muted">Sign in to your business workspace.</p><label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@company.com" required/></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" required/></label><button className="primary-btn" type="submit" disabled={signingIn} aria-busy={signingIn}>{signingIn ? 'Signing in…' : 'Sign in'}</button>{notice && <p className="notice">{notice}</p>}<p className="login-foot">Authorised team members only</p></form></div>;
 }
 
 function Overview({ stats, recentInvoices, isAdmin, refresh, monthlyTarget, monthlySales, saveMonthlyTarget, savingTarget }) {
