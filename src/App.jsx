@@ -19,7 +19,7 @@ function urlBase64ToUint8Array(value) {
 }
 
 const navItems = [
-  ['Overview', LayoutDashboard], ['Store Finder', MapPinned], ['Stores', Store], ['Excel Import', ArrowDownToLine], ['Sales & Invoices', ClipboardList],
+  ['Overview', LayoutDashboard], ['Store Finder', MapPinned], ['Stores', Store], ['Excel Import', ArrowDownToLine], ['Sales & Invoices', ClipboardList], ['Monthly Report', CalendarDays],
   ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Store Account Statement', FileText], ['Quarterly Store Ranking', Trophy], ['Representatives', Users], ['Representative Performance', Activity], ['Representative Activity & Visits', ClipboardList], ['Activities', Activity],
   ['Team Chat', MessageCircle], ['Settings', Settings], ['User & Access Management', ShieldCheck]
 ];
@@ -215,7 +215,7 @@ export default function App() {
       <aside className={mobileMenu ? 'sidebar open' : 'sidebar'}>
         <div className="brand"><img className="brand-full-logo" src={import.meta.env.BASE_URL + "brand-full.svg"} alt="ZANE C Merchant Enterprise CRM"/><button className="close-menu" onClick={() => setMobileMenu(false)} aria-label="Close menu"><X size={20}/></button></div>
         <div className="workspace-label">WORKSPACE</div>
-        <nav>{navItems.filter(([label]) => isAdmin || !['Representatives','Settings','User & Access Management','Representative Activity & Visits','Excel Import'].includes(label)).map(([label, Icon]) => <button key={label} className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(label); setMobileMenu(false); }}><Icon size={18}/><span>{label}</span></button>)}</nav>
+        <nav>{navItems.filter(([label]) => isAdmin || !['Representatives','Settings','User & Access Management','Representative Activity & Visits','Excel Import','Monthly Report'].includes(label)).map(([label, Icon]) => <button key={label} className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(label); setMobileMenu(false); }}><Icon size={18}/><span>{label}</span></button>)}</nav>
         <div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{profile.full_name || profile.email}</strong><span>{isAdmin ? 'Administrator' : 'Sales representative'}</span></div><button title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
       </aside>
       {mobileMenu && <button className="scrim" onClick={() => setMobileMenu(false)} aria-label="Close menu"/>}
@@ -229,7 +229,7 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' && isAdmin ? <BusinessProfileSettings userId={session.user.id} setNotice={setNotice}/> : page === 'User & Access Management' && isAdmin ? <UserAccessManagement currentUserId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Monthly Report' && isAdmin ? <MonthlyReport setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' && isAdmin ? <BusinessProfileSettings userId={session.user.id} setNotice={setNotice}/> : page === 'User & Access Management' && isAdmin ? <UserAccessManagement currentUserId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -1128,6 +1128,120 @@ function StoreAccountStatement({ isAdmin, userId, setNotice }) {
   </div>;
 }
 
+
+
+function MonthlyReport({ setNotice }) {
+  const [rows, setRows] = useState([]);
+  const [selectedMonth, setSelectedMonth] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function loadReport() {
+    setBusy(true);
+    setNotice('');
+    const { data, error } = await supabase.rpc('refresh_monthly_reports');
+    if (error) {
+      setNotice('Could not load Monthly Report: ' + error.message);
+      setRows([]);
+    } else {
+      const records = data || [];
+      setRows(records);
+      setSelectedMonth(current => records.some(row => row.month_start === current) ? current : (records[0]?.month_start || ''));
+    }
+    setBusy(false);
+  }
+
+  useEffect(() => { loadReport(); }, []);
+
+  const selected = rows.find(row => row.month_start === selectedMonth);
+  const monthLabel = value => value
+    ? new Intl.DateTimeFormat('en-NG', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z'))
+    : '—';
+
+  function exportExcel() {
+    if (!selected) return;
+    const summaryRows = [
+      ['ZANE C MERCHANT ENTERPRISE'],
+      ['MONTHLY REPORT'],
+      ['Reporting month', monthLabel(selected.month_start)],
+      ['Report status', selected.is_finalized ? 'Final month-end record' : 'Current month · updated when refreshed'],
+      [],
+      ['Metric', 'Amount (NGN)'],
+      ['Total Sales', Number(selected.sales_total || 0)],
+      ['Total Collections', Number(selected.collections_total || 0)],
+      ['Outstanding Balance', Number(selected.outstanding_balance || 0)],
+      ['Overdue Balance', Number(selected.overdue_balance || 0)],
+      ['Calculated at', selected.calculated_at || '']
+    ];
+    const historyRows = [
+      ['Month', 'Sales (NGN)', 'Collections (NGN)', 'Outstanding (NGN)', 'Overdue (NGN)', 'Record type'],
+      ...rows.map(row => [
+        monthLabel(row.month_start),
+        Number(row.sales_total || 0),
+        Number(row.collections_total || 0),
+        Number(row.outstanding_balance || 0),
+        Number(row.overdue_balance || 0),
+        row.is_finalized ? 'Final month-end' : 'Current month'
+      ])
+    ];
+    const book = XLSX.utils.book_new();
+    const summarySheet = XLSX.utils.aoa_to_sheet(summaryRows);
+    summarySheet['!cols'] = [{ wch: 30 }, { wch: 24 }];
+    const historySheet = XLSX.utils.aoa_to_sheet(historyRows);
+    historySheet['!cols'] = [{ wch: 20 }, { wch: 20 }, { wch: 24 }, { wch: 24 }, { wch: 20 }, { wch: 22 }];
+    XLSX.utils.book_append_sheet(book, summarySheet, 'Selected Month');
+    XLSX.utils.book_append_sheet(book, historySheet, 'Monthly History');
+    XLSX.writeFile(book, 'Zane-C-Merchant-Monthly-Report-' + selected.month_start.slice(0, 7) + '.xlsx');
+  }
+
+  return <div className="stores-workspace">
+    <div className="section-title">
+      <div><h2>Monthly Report</h2><p>Management record of monthly sales, collections and month-end account balances.</p></div>
+      <div className="store-financial-actions">
+        <button className="secondary-btn" onClick={loadReport} disabled={busy}><Activity size={16}/> {busy ? 'Refreshing…' : 'Refresh'}</button>
+        <button className="primary-small" onClick={exportExcel} disabled={!selected || busy}><ArrowDownToLine size={16}/> Export Excel</button>
+      </div>
+    </div>
+    <div className="panel">
+      <div className="statement-filter-grid">
+        <label>Select month
+          <select value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)} disabled={!rows.length}>
+            {rows.map(row => <option key={row.month_start} value={row.month_start}>{monthLabel(row.month_start)}{row.is_finalized ? ' · Final' : ' · Current'}</option>)}
+          </select>
+        </label>
+        <div className="info-note"><CheckCircle2 size={18}/><span>Completed months are saved as fixed month-end records. The current month updates when you refresh this report.</span></div>
+      </div>
+    </div>
+    {busy && !rows.length ? <div className="empty-state">Loading monthly records…</div> : selected ? <>
+      <div className="panel-heading">
+        <div><h2>{monthLabel(selected.month_start)} report</h2><p>{selected.is_finalized ? 'Saved month-end figures' : 'Current month figures · not yet closed'}</p></div>
+        <span className="table-count">{selected.is_finalized ? 'Final record' : 'Live month'}</span>
+      </div>
+      <div className="stats-grid store-balance-grid">
+        <div className="stat-card"><div className="stat-top"><span>Total Sales</span><div className="stat-icon"><CreditCard size={18}/></div></div><strong>{moneyExact(selected.sales_total)}</strong><small>Invoices supplied during this month</small></div>
+        <div className="stat-card"><div className="stat-top"><span>Total Collections</span><div className="stat-icon"><Wallet size={18}/></div></div><strong>{moneyExact(selected.collections_total)}</strong><small>Payments received during this month</small></div>
+        <div className="stat-card"><div className="stat-top"><span>Outstanding Balance</span><div className="stat-icon"><ArrowDownToLine size={18}/></div></div><strong>{moneyExact(selected.outstanding_balance)}</strong><small>Unpaid balance at month end</small></div>
+        <div className="stat-card"><div className="stat-top"><span>Overdue Balance</span><div className="stat-icon"><AlertCircle size={18}/></div></div><strong>{moneyExact(selected.overdue_balance)}</strong><small>Past-due unpaid balance at month end</small></div>
+      </div>
+      <div className="panel">
+        <div className="panel-heading"><div><h2>Monthly history</h2><p>Previous month records remain available for review and export.</p></div><span className="table-count">{rows.length} months saved</span></div>
+        <div className="table-scroll">
+          <table className="store-year-table">
+            <thead><tr><th>Month</th><th className="right">Sales</th><th className="right">Collections</th><th className="right">Outstanding</th><th className="right">Overdue</th><th>Record</th></tr></thead>
+            <tbody>{rows.map(row => <tr key={row.month_start} className={row.month_start === selectedMonth ? 'selected-row' : ''}>
+              <td><button className="table-link-button" onClick={() => setSelectedMonth(row.month_start)}>{monthLabel(row.month_start)}</button></td>
+              <td className="right">{moneyExact(row.sales_total)}</td>
+              <td className="right">{moneyExact(row.collections_total)}</td>
+              <td className="right">{moneyExact(row.outstanding_balance)}</td>
+              <td className="right">{moneyExact(row.overdue_balance)}</td>
+              <td>{row.is_finalized ? 'Month-end saved' : 'Current month'}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </div>
+    </> : <div className="empty-state"><strong>No monthly records found</strong><span>Refresh to prepare the monthly report history.</span></div>}
+    <div className="info-note"><CheckCircle2 size={18}/><span><strong>How this report works.</strong> Sales and collections are counted in the month they occurred. Outstanding and overdue are calculated as they stood at that month end, including brought-forward opening balances. Completed months are kept as saved records.</span></div>
+  </div>;
+}
 
 function StoreFinancialSummary({ setNotice }) {
   const lagosYearNow = Number(new Intl.DateTimeFormat('en-CA', { year: 'numeric', timeZone: 'Africa/Lagos' }).format(new Date()));
