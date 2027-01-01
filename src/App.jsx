@@ -1298,7 +1298,7 @@ function StoreFinancialSummary({ setNotice }) {
       totals.set(invoice.store_id, current);
     }
     const currentMonthByStore = new Map();
-    const monthInvoiceStore = new Map((monthInvoiceResult.data || []).map(invoice => [invoice.id, invoice.store_id]));
+    const monthInvoiceStore = new Map((invoiceResult.data || []).map(invoice => [invoice.id, invoice.store_id]));
     for (const invoice of (monthInvoiceResult.data || [])) {
       const current = currentMonthByStore.get(invoice.store_id) || { sales: 0, collected: 0 };
       current.sales += Number(invoice.achievement || 0);
