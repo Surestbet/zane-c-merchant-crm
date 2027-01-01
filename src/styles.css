@@ -516,3 +516,5 @@
 .followup-delete:hover:not(:disabled) {
   background: #ffeded !important;
 }
+
+.followup-delete-prompt{font-size:12px;font-weight:700;color:#a52e2e;align-self:center}
