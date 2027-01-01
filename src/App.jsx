@@ -44,6 +44,14 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [signingIn, setSigningIn] = useState(false);
+  const [passwordSetup, setPasswordSetup] = useState(() => {
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const query = new URLSearchParams(window.location.search);
+    return ['invite', 'recovery'].includes(hash.get('type')) || ['invite', 'recovery'].includes(query.get('type'));
+  });
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [savingNewPassword, setSavingNewPassword] = useState(false);
   const [stats, setStats] = useState({ stores: 0, invoices: 0, sales: 0, collections: 0, outstanding: 0, overdue: 0 });
   const [recentInvoices, setRecentInvoices] = useState([]);
   const [monthlyTarget, setMonthlyTarget] = useState(0);
@@ -158,6 +166,35 @@ export default function App() {
     setSavingTarget(false);
   }
 
+  async function saveNewPassword(event) {
+    event.preventDefault();
+    if (savingNewPassword) return;
+    if (newPassword.length < 8) {
+      setNotice('Your password must be at least 8 characters long.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setNotice('The passwords do not match. Please check and try again.');
+      return;
+    }
+    setSavingNewPassword(true);
+    setNotice('');
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      await supabase.auth.signOut();
+      setPasswordSetup(false);
+      setNewPassword('');
+      setConfirmNewPassword('');
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+      setNotice('Your password has been created. Please sign in with your new password.');
+    } catch (error) {
+      setNotice(error?.message || 'Could not save your password. Please reopen the invitation link and try again.');
+    } finally {
+      setSavingNewPassword(false);
+    }
+  }
+
   async function signIn(e) {
     e.preventDefault();
     if (signingIn) return;
@@ -232,6 +269,10 @@ export default function App() {
 
   if (!supabase) return <SetupScreen />;
   if (loading) return <div className="loading-screen"><img className="loading-brand-logo" src={import.meta.env.BASE_URL + "brand-full.svg?v=1.2.0"} alt="ZANE C Merchant Enterprise CRM"/><p>Loading your CRM…</p></div>;
+  if (passwordSetup) {
+    if (!session) return <div className="login-wrap"><div className="login-card"><div className="brand-mark">Z</div><h1>Preparing your invitation…</h1><p className="muted">Please wait while we verify your secure invitation link.</p>{notice && <p className="notice">{notice}</p>}</div></div>;
+    return <PasswordSetupScreen newPassword={newPassword} setNewPassword={setNewPassword} confirmNewPassword={confirmNewPassword} setConfirmNewPassword={setConfirmNewPassword} saveNewPassword={saveNewPassword} saving={savingNewPassword} notice={notice}/>;
+  }
   if (!session) return <LoginScreen email={email} setEmail={setEmail} password={password} setPassword={setPassword} signIn={signIn} signingIn={signingIn} notice={notice} />;
   if (!profile || !profile.active) return <div className="login-wrap"><div className="login-card"><div className="brand-mark">Z</div><h1>Account access pending</h1><p>Your login is recognised, but an active CRM profile was not found. Please ask the administrator to check your profile.</p><button className="primary-btn" onClick={signOut}>Sign out</button>{notice && <p className="notice">{notice}</p>}</div></div>;
 
@@ -263,6 +304,19 @@ export default function App() {
 
 function SetupScreen() {
   return <div className="login-wrap"><div className="login-card"><div className="brand-mark">Z</div><p className="eyebrow">INITIAL SETUP</p><h1>Connect your CRM</h1><p>The app files are ready. Add your Supabase project URL and publishable (anon) key to the hosting environment to connect the database.</p><p className="muted">Do not use a service_role key or secret key in the website.</p></div></div>;
+}
+
+function PasswordSetupScreen({ newPassword, setNewPassword, confirmNewPassword, setConfirmNewPassword, saveNewPassword, saving, notice }) {
+  return <div className="login-wrap"><form className="login-card" onSubmit={saveNewPassword}>
+    <div className="brand-mark">Z</div>
+    <p className="eyebrow">ZANE C MERCHANT ENTERPRISE</p>
+    <h1>Create your password</h1>
+    <p className="muted">Your invitation has been verified. Create a password to access the CRM.</p>
+    <label>New password<input type="password" value={newPassword} onChange={event => setNewPassword(event.target.value)} placeholder="At least 8 characters" minLength={8} autoComplete="new-password" required/></label>
+    <label>Confirm new password<input type="password" value={confirmNewPassword} onChange={event => setConfirmNewPassword(event.target.value)} placeholder="Enter the password again" minLength={8} autoComplete="new-password" required/></label>
+    <button className="primary-btn" type="submit" disabled={saving} aria-busy={saving}>{saving ? 'Saving password…' : 'Save password'}</button>
+    {notice && <p className="notice">{notice}</p>}
+  </form></div>;
 }
 
 function LoginScreen({ email, setEmail, password, setPassword, signIn, signingIn, notice }) {
