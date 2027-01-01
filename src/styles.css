@@ -634,3 +634,20 @@ html[data-theme="dark"] .collection-balance-card{background:#20372a;border-color
 html[data-theme="dark"] .collection-balance-card strong,
 html[data-theme="dark"] .collection-balance-card span{color:#d0e6d5}
 @media(max-width:650px){.theme-toggle{min-height:32px;padding:0 8px;font-size:10px}.topbar-right{gap:6px}}
+
+
+/* Branded Z loading screen */
+.z-loading-screen{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#245847 0%,#153f34 42%,#0b2923 100%);color:#fff}
+.z-loading-glow{position:absolute;width:min(78vw,440px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#d9ad4b18 0%,#d9ad4b08 42%,transparent 70%);animation:zGlow 2.8s ease-in-out infinite;pointer-events:none}
+.z-loading-logo{position:relative;width:112px;height:112px;display:grid;place-items:center;border:1px solid #e6c46b;border-radius:29px;background:linear-gradient(145deg,#f3d37e 0%,#c18a2e 48%,#8a5c1c 100%);box-shadow:0 16px 48px #0005,inset 0 2px 2px #fff9,inset 0 -5px 12px #67431380;transform:rotate(-4deg);animation:zLogoFloat 2.2s ease-in-out infinite}
+.z-loading-logo:before{content:"";position:absolute;inset:7px;border:1px solid #fff8;border-radius:23px}
+.z-loading-logo span{font:900 76px/1 Manrope,sans-serif;letter-spacing:-8px;color:#153d31;text-shadow:0 2px 0 #f8e6ae;transform:rotate(4deg) translateX(-3px)}
+.z-loading-brand{position:relative;margin-top:27px;font:800 25px/1 Manrope,sans-serif;letter-spacing:5px;color:#fff}
+.z-loading-subtitle{position:relative;margin-top:8px;font-size:10px;font-weight:700;letter-spacing:3.1px;color:#d9c58f}
+.z-loading-line{position:relative;width:142px;height:3px;margin-top:34px;border-radius:9px;background:#ffffff25;overflow:hidden}
+.z-loading-line span{display:block;width:42%;height:100%;border-radius:9px;background:linear-gradient(90deg,#d2a64a,#f5df9e);animation:zLoadingProgress 1.35s ease-in-out infinite}
+.z-loading-screen p{position:relative;margin:13px 0 0;color:#c1d5ca;font-size:11px;letter-spacing:.3px}
+@keyframes zLoadingProgress{0%{transform:translateX(-110%)}100%{transform:translateX(350%)}}
+@keyframes zLogoFloat{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-7px) rotate(-2deg)}}
+@keyframes zGlow{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.z-loading-logo,.z-loading-glow,.z-loading-line span{animation:none}}

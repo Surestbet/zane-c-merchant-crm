@@ -289,7 +289,14 @@ export default function App() {
   async function signOut() { await supabase.auth.signOut(); }
 
   if (!supabase) return <SetupScreen />;
-  if (loading) return null;
+  if (loading) return <div className="z-loading-screen" role="status" aria-label="Loading ZANE C Merchant Enterprise CRM">
+    <div className="z-loading-glow"/>
+    <div className="z-loading-logo"><span>Z</span></div>
+    <div className="z-loading-brand">ZANE C</div>
+    <div className="z-loading-subtitle">MERCHANT ENTERPRISE</div>
+    <div className="z-loading-line"><span/></div>
+    <p>Preparing your workspace</p>
+  </div>;
   if (passwordSetup) {
     if (!session) return <div className="login-wrap"><div className="login-card"><div className="brand-mark">Z</div><h1>Preparing your invitation…</h1><p className="muted">Please wait while we verify your secure invitation link.</p>{notice && <p className="notice">{notice}</p>}</div></div>;
     return <PasswordSetupScreen newPassword={newPassword} setNewPassword={setNewPassword} confirmNewPassword={confirmNewPassword} setConfirmNewPassword={setConfirmNewPassword} saveNewPassword={saveNewPassword} saving={savingNewPassword} notice={notice}/>;
