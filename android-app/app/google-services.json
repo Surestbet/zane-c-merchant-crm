@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "78494970432",
+    "project_id": "zane-c-merchant-crm-a1b49",
+    "storage_bucket": "zane-c-merchant-crm-a1b49.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:78494970432:android:40a0bda8a4052041de65a5",
+        "android_client_info": {
+          "package_name": "com.zanecmerchant.crm"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBATblGM1pNCe9ztR7JXS5DAjc31MF_kwQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
