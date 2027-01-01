@@ -518,3 +518,11 @@
 }
 
 .followup-delete-prompt{font-size:12px;font-weight:700;color:#a52e2e;align-self:center}
+
+
+.user-delete{color:#a52e2e!important;border:1px solid #efcaca!important;border-radius:7px!important;background:#fff7f7!important;padding:6px 9px!important}
+.user-delete:hover:not(:disabled){background:#ffeded!important}
+.user-delete-confirm{display:flex;flex-direction:column;gap:7px;min-width:190px;margin-top:8px;padding:10px;border:1px solid #efcaca;border-radius:9px;background:#fffafa;color:#633030;font-size:11px;white-space:normal}
+.user-delete-confirm strong{font-size:12px}
+.user-delete-confirm span{line-height:1.45;color:#735656}
+.user-delete-confirm .row-actions{flex-wrap:wrap}
