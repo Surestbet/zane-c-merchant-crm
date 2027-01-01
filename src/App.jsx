@@ -126,9 +126,12 @@ export default function App() {
       const lagosMonth = lagosNow.getUTCMonth();
       const monthStart = new Date(Date.UTC(lagosYear, lagosMonth, 1)).toISOString().slice(0, 10);
       const nextMonthStart = new Date(Date.UTC(lagosYear, lagosMonth + 1, 1)).toISOString().slice(0, 10);
+      // Invoice-entry count follows the Lagos calendar month using created_at, not the supply date.
+      const monthStartUtc = new Date(Date.UTC(lagosYear, lagosMonth, 1) - 60 * 60 * 1000).toISOString();
+      const nextMonthStartUtc = new Date(Date.UTC(lagosYear, lagosMonth + 1, 1) - 60 * 60 * 1000).toISOString();
       const [stores, invoices, report, recent, target, monthInvoices, monthCollections] = await Promise.all([
         supabase.from('stores').select('id', { count: 'exact', head: true }),
-        supabase.from('sales_invoices').select('id', { count: 'exact', head: true }),
+        supabase.from('sales_invoices').select('id', { count: 'exact', head: true }).gte('created_at', monthStartUtc).lt('created_at', nextMonthStartUtc),
         supabase.rpc('get_company_financial_totals'),
         supabase.from('sales_invoices').select('id,invoice_number,supplied_date,achievement,store_id,is_opening_balance,stores(store_name)').gte('created_at', todayStart).lt('created_at', tomorrowStart).order('created_at', { ascending: false }),
         supabase.from('monthly_sales_targets').select('target_amount').eq('month_start', monthStart).maybeSingle(),
