@@ -1340,6 +1340,7 @@ function StoreFinancialSummary({ setNotice }) {
   const [search, setSearch] = useState('');
   const [selectedYear, setSelectedYear] = useState(lagosYearNow);
   const [busy, setBusy] = useState(false);
+  const [companyBalances, setCompanyBalances] = useState(null);
 
   async function loadSummary() {
     setBusy(true);
@@ -1411,6 +1412,7 @@ function StoreFinancialSummary({ setNotice }) {
         achievement_percentage: financial.target > 0 ? (currentMonth.sales / financial.target) * 100 : 0 };
     }));
     setInvoices(invoiceResult.data || []);
+    setCompanyBalances(monthlyReportResult.data || null);
     setBusy(false);
   }
 
@@ -1470,8 +1472,8 @@ function StoreFinancialSummary({ setNotice }) {
       <div className="stats-grid store-balance-grid">
         <div className="stat-card"><div className="stat-top"><span>Total sales</span><div className="stat-icon"><CreditCard size={18}/></div></div><strong>{money(totals.sales)}</strong><small>Supplies recorded this month</small></div>
         <div className="stat-card"><div className="stat-top"><span>Collections</span><div className="stat-icon"><Wallet size={18}/></div></div><strong>{money(totals.collected)}</strong><small>Payments received this month</small></div>
-        <div className="stat-card"><div className="stat-top"><span>Outstanding</span><div className="stat-icon"><ArrowDownToLine size={18}/></div></div><strong>{money(totals.outstanding)}</strong><small>Unpaid invoice balances</small></div>
-        <div className="stat-card"><div className="stat-top"><span>Overdue</span><div className="stat-icon"><AlertCircle size={18}/></div></div><strong>{money(totals.overdue)}</strong><small>Unpaid amounts past due date</small></div>
+        <div className="stat-card"><div className="stat-top"><span>Outstanding</span><div className="stat-icon"><ArrowDownToLine size={18}/></div></div><strong>{money(companyOutstanding)}</strong><small>Company-wide closing balance</small></div>
+        <div className="stat-card"><div className="stat-top"><span>Overdue</span><div className="stat-icon"><AlertCircle size={18}/></div></div><strong>{money(companyOverdue)}</strong><small>Company-wide past-due balance</small></div>
       </div>
     </div>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>How the figures are calculated.</strong> Sales and collections in Current account balances show this month only. Outstanding and overdue remain full account balances, including brought-forward amounts. Monthly and annual purchase history above uses invoice supply dates.</span></div>
