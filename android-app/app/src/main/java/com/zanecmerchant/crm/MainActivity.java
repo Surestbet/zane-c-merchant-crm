@@ -39,8 +39,8 @@ public class MainActivity extends Activity {
         webView.getSettings().setSupportMultipleWindows(false);
         webView.setWebViewClient(new WebViewClient() {
             @Override
-            public void shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                openUrl(request.getUrl());
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return openUrl(request.getUrl());
             }
 
             @Override
