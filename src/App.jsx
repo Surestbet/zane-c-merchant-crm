@@ -1357,7 +1357,7 @@ function StoreFinancialSummary({ setNotice }) {
       setBusy(false);
       return;
     }
-    const [storeResult, reportResult, invoiceResult, monthInvoiceResult, monthCollectionResult, allInvoiceStoreResult, monthlyReportResult] = await Promise.all([
+    const [storeResult, reportResult, invoiceResult, monthInvoiceResult, monthCollectionResult, allInvoiceStoreResult] = await Promise.all([
       supabase.from('stores').select('id,store_name,city,lga,state,active').order('store_name'),
       supabase.from('invoice_financial_report')
         .select('store_id,target,invoice_amount,total_collected,outstanding,overdue_amount'),
@@ -1375,12 +1375,10 @@ function StoreFinancialSummary({ setNotice }) {
         .select('invoice_id,amount')
         .gte('payment_date', monthStart)
         .lt('payment_date', nextMonthStart),
-      supabase.from('sales_invoices').select('id,store_id'),
-      supabase.from('monthly_reports').select('outstanding_balance,overdue_balance')
-        .eq('month_start', monthStart).maybeSingle()
+      supabase.from('sales_invoices').select('id,store_id')
     ]);
-    if (storeResult.error || reportResult.error || invoiceResult.error || monthInvoiceResult.error || monthCollectionResult.error || allInvoiceStoreResult.error || monthlyReportResult.error) {
-      setNotice([storeResult.error, reportResult.error, invoiceResult.error, monthInvoiceResult.error, monthCollectionResult.error, allInvoiceStoreResult.error, monthlyReportResult.error].filter(Boolean).map(e => e.message).join(' · '));
+    if (storeResult.error || reportResult.error || invoiceResult.error || monthInvoiceResult.error || monthCollectionResult.error || allInvoiceStoreResult.error) {
+      setNotice([storeResult.error, reportResult.error, invoiceResult.error, monthInvoiceResult.error, monthCollectionResult.error, allInvoiceStoreResult.error].filter(Boolean).map(e => e.message).join(' · '));
       setRows([]);
       setInvoices([]);
       setBusy(false);
@@ -1422,7 +1420,7 @@ function StoreFinancialSummary({ setNotice }) {
         achievement_percentage: financial.target > 0 ? (currentMonth.sales / financial.target) * 100 : 0 };
     }));
     setInvoices(invoiceResult.data || []);
-    setCompanyBalances(monthlyReportResult.data || null);
+    setCompanyBalances((refreshReportResult.data || []).find(row => row.month_start === monthStart) || null);
     setBusy(false);
   }
 
