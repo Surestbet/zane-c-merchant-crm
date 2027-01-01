@@ -67,18 +67,22 @@ Deno.serve(async (req: Request) => {
       throw assignmentUpdateError;
     }
 
-    const { error: deleteError } = await admin.auth.admin.deleteUser(targetId);
-    if (deleteError) {
+    // Keep the Auth user row because historical CRM tables reference it.
+    // A long ban prevents future sign-in while preserving all foreign-key history.
+    const { error: banError } = await admin.auth.admin.updateUserById(targetId, {
+      ban_duration: "876000h",
+    });
+    if (banError) {
       await admin.from("profiles").update({ active: target.active, deleted_at: null }).eq("id", targetId);
       for (const assignment of assignments ?? []) {
         await admin.from("store_assignments").update({ active: assignment.active }).eq("id", assignment.id);
       }
-      throw deleteError;
+      throw banError;
     }
 
     return json({
       success: true,
-      message: `${target.full_name || target.email || "User"} has been removed from CRM access. Existing business records and historical attribution have been preserved.`,
+      message: `${target.full_name || target.email || "User"} has been removed from CRM access. Their sign-in is blocked, and existing business records and historical attribution have been preserved.`,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
