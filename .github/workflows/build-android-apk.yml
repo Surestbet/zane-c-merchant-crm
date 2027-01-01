@@ -66,7 +66,7 @@ jobs:
           unzip -l "$APK"
           echo "Android package details:"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 8
-          unzip -l "$APK" | grep -Eq '[[:space:]]classes\\.dex$' || {
+          unzip -l "$APK" | grep -Eq '[[:space:]]classes[0-9]*[.]dex$' || {
             echo "APK is missing compiled application code (classes.dex)."
             exit 1
           }
