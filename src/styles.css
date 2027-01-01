@@ -477,3 +477,12 @@
 .store-balance-grid .stat-card small{display:block;line-height:1.45;overflow-wrap:anywhere}
 @media(max-width:900px){.store-balance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.store-balance-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.store-balance-grid .stat-card{padding:13px 10px}.store-balance-grid .stat-card>strong{font-size:clamp(12px,3.7vw,16px)}}
+
+
+/* v1.2.0 brand layout: keep the complete wordmark visible in the sidebar and loading screen. */
+.brand{min-height:132px;justify-content:center;align-items:center;padding:0 0 20px;gap:4px}
+.brand-full-logo{width:100%;max-width:224px;height:118px;object-fit:contain;object-position:center;flex:1;min-width:0}
+.loading-screen{gap:14px}
+.loading-brand-logo{display:block;width:min(88vw,380px);height:auto;max-height:220px;object-fit:contain}
+.loading-screen p{margin:0;font-size:13px;font-weight:600;letter-spacing:.2px}
+@media(max-width:650px){.brand{min-height:128px;padding:0 0 18px}.brand-full-logo{max-width:218px;height:112px}.loading-brand-logo{width:min(88vw,340px);max-height:190px}}
