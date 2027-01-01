@@ -663,3 +663,14 @@ html[data-theme="dark"] .collection-balance-card span{color:#d0e6d5}
 .sidebar-z-wordmark strong{display:block;font:800 15px/1.1 Manrope,sans-serif;letter-spacing:1.6px;color:#fff;white-space:nowrap;}
 .sidebar-z-wordmark span{display:block;margin-top:6px;font-size:7px;line-height:1.3;font-weight:700;letter-spacing:1.15px;color:#d9c58f;white-space:normal;}
 @media(max-width:650px){.sidebar-z-brand{padding-bottom:20px;}.sidebar-z-emblem{width:56px;height:56px;}.sidebar-z-emblem span{font-size:38px;}}
+
+/* Use the exact loading-screen logo artwork in the sidebar, scaled to fit. */
+.sidebar-z-brand{min-height:0!important;height:auto;justify-content:space-between!important;align-items:center!important;padding:0 3px 22px!important;gap:8px!important;}
+.sidebar-z-lockup{display:flex;align-items:center;gap:12px;min-width:0;}
+.sidebar-z-logo.z-loading-logo{width:58px;height:58px;min-width:58px;border-radius:16px;box-shadow:0 8px 22px #0004,inset 0 2px 2px #fff9,inset 0 -4px 9px #67431380;animation:none;flex:none;}
+.sidebar-z-logo.z-loading-logo:before{inset:4px;border-radius:12px;}
+.sidebar-z-logo.z-loading-logo span{font-size:40px;letter-spacing:-5px;transform:rotate(4deg) translateX(-2px);}
+.sidebar-z-copy{min-width:0;}
+.sidebar-z-brand-text.z-loading-brand{margin:0;font-size:15px;line-height:1.1;letter-spacing:1.6px;white-space:nowrap;}
+.sidebar-z-subtitle.z-loading-subtitle{margin-top:6px;font-size:7px;line-height:1.3;letter-spacing:1.15px;white-space:normal;}
+@media(max-width:650px){.sidebar-z-brand{min-height:0!important;padding:0 3px 22px!important;}.sidebar-z-logo.z-loading-logo{width:58px;height:58px;}}
