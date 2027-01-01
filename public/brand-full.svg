@@ -1,18 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 465" role="img" aria-labelledby="title desc">
+<title id="title">ZANE C Merchant Enterprise CRM</title>
+<desc id="desc">Green and gold ZANE C Merchant Enterprise CRM logo with globe, silver Z, growth arrow and shopping cart.</desc>
 <defs>
- <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#062719"/><stop offset=".52" stop-color="#087b32"/><stop offset="1" stop-color="#031b12"/></linearGradient>
- <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3a6"/><stop offset=".5" stop-color="#d8a832"/><stop offset="1" stop-color="#fff0a0"/></linearGradient>
- <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#aab9bf"/><stop offset="1" stop-color="#f8ffff"/></linearGradient>
+ <linearGradient id="green" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#003a18"/><stop offset=".48" stop-color="#006b24"/><stop offset="1" stop-color="#001f12"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff5a0"/><stop offset=".28" stop-color="#ffdc35"/><stop offset=".62" stop-color="#d28a00"/><stop offset="1" stop-color="#fff078"/></linearGradient>
+ <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#d5dce1"/><stop offset="1" stop-color="#78838a"/></linearGradient>
+ <radialGradient id="globe" cx=".35" cy=".28" r=".8"><stop stop-color="#8dff48"/><stop offset=".5" stop-color="#18b82b"/><stop offset="1" stop-color="#00501c"/></radialGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feOffset dy="5"/><feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <pattern id="mapdots" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="2" fill="#42c85a" opacity=".22"/></pattern>
 </defs>
-<rect x="12" y="42" width="176" height="176" rx="38" fill="url(#bg)" stroke="url(#gold)" stroke-width="5"/>
-<circle cx="100" cy="111" r="64" fill="none" stroke="#65df80" stroke-width="2" opacity=".75"/>
-<path d="M47 111c16-16 34-24 53-24s38 8 54 24M100 48c-19 19-28 40-28 63s9 44 28 63M100 48c19 19 28 40 28 63s-9 44-28 63" fill="none" stroke="#9deaa9" stroke-width="2" opacity=".7"/>
-<path d="M29 163c42 35 100 31 145-31" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/>
-<path d="M161 128l19-9-4 21" fill="none" stroke="url(#gold)" stroke-width="6" stroke-linejoin="round"/>
-<path d="M55 80h91v20l-56 49h56v-20h-37v-19h37V91H55z" fill="url(#silver)" stroke="url(#gold)" stroke-width="3.5" stroke-linejoin="round"/>
-<g fill="url(#gold)"><rect x="126" y="139" width="6" height="10"/><rect x="137" y="132" width="6" height="17"/><rect x="148" y="124" width="6" height="25"/></g>
-<text x="210" y="118" fill="#fff" font-family="Arial,sans-serif" font-size="62" font-weight="800" letter-spacing="1">ZANE <tspan fill="#e9bd4c">C</tspan></text>
-<path d="M212 135H465" stroke="url(#gold)" stroke-width="3"/>
-<text x="214" y="171" fill="#e9f1eb" font-family="Arial,sans-serif" font-size="24" font-weight="700" letter-spacing="2.7">MERCHANT ENTERPRISE</text>
-<text x="216" y="211" fill="#eac34f" font-family="Arial,sans-serif" font-size="27" font-weight="800" letter-spacing="7">CRM</text>
+<rect width="1536" height="465" fill="url(#green)"/>
+<rect width="1536" height="465" fill="url(#mapdots)"/>
+<path d="M0 0H120L0 115ZM1536 0h-110l110 130ZM0 465h360L0 420ZM1536 465h-360l360-95Z" fill="url(#gold)" opacity=".9"/>
+<path d="M0 16H1536M0 449H1536" stroke="#76e65a" stroke-width="3" opacity=".8"/>
+<path d="M0 25Q90 150 0 270M1536 40Q1420 210 1536 380" fill="none" stroke="url(#gold)" stroke-width="12"/>
+<g transform="translate(85 26)" filter="url(#shadow)">
+ <circle cx="195" cy="204" r="166" fill="url(#globe)" stroke="url(#gold)" stroke-width="8"/>
+ <path d="M75 132q48-75 114-66 32 8 44 43l-32 23-6 39-41 19-17 53-39-15-16-53-37-15ZM224 265l37-36 37 10 24 48-40 46-48-18Z" fill="#70e53a" opacity=".9"/>
+ <path d="M195 39c-49 43-73 99-73 165s24 122 73 165M195 39c49 43 73 99 73 165s-24 122-73 165M32 204h326" fill="none" stroke="#c5ff9b" stroke-width="3" opacity=".55"/>
+ <path d="M70 282Q165 370 329 92" fill="none" stroke="url(#gold)" stroke-width="18" stroke-linecap="round"/>
+ <path d="M294 105l50-47-5 72" fill="url(#gold)" stroke="#fff1a0" stroke-width="5" stroke-linejoin="round"/>
+ <path d="M111 98h190l-3 40-114 119h120v-47h-79l73-77H111Z" fill="url(#silver)" stroke="url(#gold)" stroke-width="9" stroke-linejoin="round"/>
+ <path d="M246 281h19v-39h-19zm32 0h19v-58h-19zm32 0h19v-81h-19z" fill="url(#gold)"/>
+ <path d="M320 297h46l-10 48h-31l-11-40h-13" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle cx="332" cy="357" r="8" fill="#fff"/><circle cx="359" cy="357" r="8" fill="#fff"/>
+</g>
+<g font-family="Arial, Helvetica, sans-serif" filter="url(#shadow)">
+ <text x="535" y="215" fill="url(#silver)" stroke="#fff" stroke-width="1" font-size="145" font-weight="900" letter-spacing="3">ZANE</text>
+ <text x="1120" y="215" fill="url(#gold)" stroke="#fff0a0" stroke-width="2" font-size="150" font-weight="900">C</text>
+ <path d="M535 239H1435" stroke="url(#gold)" stroke-width="6"/>
+ <text x="548" y="315" fill="#fff" font-size="53" font-weight="800" letter-spacing="9">MERCHANT ENTERPRISE</text>
+ <rect x="790" y="342" width="420" height="94" rx="24" fill="url(#gold)" stroke="#fff2a1" stroke-width="4"/>
+ <text x="1000" y="414" text-anchor="middle" fill="#063719" font-size="75" font-weight="900" font-style="italic" letter-spacing="4">CRM</text>
+</g>
 </svg>
