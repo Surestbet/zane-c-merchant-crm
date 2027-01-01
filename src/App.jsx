@@ -121,7 +121,7 @@ export default function App() {
       const [stores, invoices, report, recent, target, monthInvoices, monthCollections] = await Promise.all([
         supabase.from('stores').select('id', { count: 'exact', head: true }),
         supabase.from('sales_invoices').select('id', { count: 'exact', head: true }),
-        profile.role === 'admin' ? supabase.from('invoice_financial_report').select('outstanding,overdue_amount') : supabase.rpc('get_representative_company_financial_totals'),
+        supabase.rpc('get_company_financial_totals'),
         supabase.from('sales_invoices').select('id,invoice_number,supplied_date,achievement,store_id,is_opening_balance,stores(store_name)').gte('created_at', todayStart).lt('created_at', tomorrowStart).order('created_at', { ascending: false }),
         supabase.from('monthly_sales_targets').select('target_amount').eq('month_start', monthStart).maybeSingle(),
         supabase.from('sales_invoices').select('achievement').gte('supplied_date', monthStart).lt('supplied_date', nextMonthStart).eq('is_opening_balance', false),
@@ -129,16 +129,15 @@ export default function App() {
       ]);
       const queryErrors = [stores.error, invoices.error, report.error, recent.error, target.error, monthInvoices.error, monthCollections.error].filter(Boolean);
       if (queryErrors.length) throw new Error(queryErrors.map(error => error.message).join(' · '));
-      const rows = report.data || [];
-      const companyTotals = profile.role === 'admin' ? null : (rows[0] || {});
+      const companyTotals = report.data?.[0] || {};
       const monthlySalesTotal = (monthInvoices.data || []).reduce((total, row) => total + Number(row.achievement || 0), 0);
       setStats({
         stores: stores.count || 0,
         invoices: invoices.count || 0,
         sales: monthlySalesTotal,
         collections: (monthCollections.data || []).reduce((total, row) => total + Number(row.amount || 0), 0),
-        outstanding: companyTotals ? Number(companyTotals.outstanding_total || 0) : rows.reduce((a, r) => a + Number(r.outstanding || 0), 0),
-        overdue: companyTotals ? Number(companyTotals.overdue_total || 0) : rows.reduce((a, r) => a + Number(r.overdue_amount || 0), 0)
+        outstanding: Number(companyTotals.outstanding_total || 0),
+        overdue: Number(companyTotals.overdue_total || 0)
       });
       setRecentInvoices(recent.data || []);
       setMonthlyTarget(Number(target.data?.target_amount || 0));
