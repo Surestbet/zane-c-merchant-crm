@@ -31,6 +31,18 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Read Android version
+        id: version
+        working-directory: android-app
+        run: |
+          VERSION_NAME=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle)
+          if [ -z "$VERSION_NAME" ]; then
+            echo "Could not read versionName from app/build.gradle"
+            exit 1
+          fi
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "Building Android version $VERSION_NAME"
+
       - name: Install Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
@@ -42,20 +54,32 @@ jobs:
 
       - name: Build APK
         working-directory: android-app
-        run: gradle assembleDebug
+        run: gradle --no-daemon clean assembleDebug
+
+      - name: Validate APK
+        run: |
+          APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          SIZE=$(stat -c%s "$APK")
+          echo "APK size: $SIZE bytes"
+          if [ "$SIZE" -lt 100000 ]; then
+            echo "APK is unexpectedly small; refusing to publish."
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 5
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: zane-c-merchant-crm-android-apk
+          name: zane-c-merchant-crm-android-v${{ steps.version.outputs.name }}
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
 
       - name: Publish shareable APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.3.0
-          name: ZANE C CRM Android v1.3.0
+          tag_name: android-v${{ steps.version.outputs.name }}
+          name: ZANE C CRM Android v${{ steps.version.outputs.name }}
           prerelease: true
           make_latest: false
           files: android-app/app/build/outputs/apk/debug/app-debug.apk
