@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -32,8 +34,35 @@ public class MainActivity extends Activity {
         swipeRefreshLayout.setColorSchemeResources(android.R.color.holo_blue_dark,
                 android.R.color.holo_blue_light);
         swipeRefreshLayout.setDistanceToTriggerSync(180);
-        swipeRefreshLayout.setOnRefreshListener(() -> webView.reload());
-        swipeRefreshLayout.setOnChildScrollUpCallback((parent, child) -> webView.getScrollY() > 0);
+        swipeRefreshLayout.setOnRefreshListener(() -> {
+            if (webView == null) {
+                swipeRefreshLayout.setRefreshing(false);
+                return;
+            }
+            // Refresh the active CRM page through its own existing refresh control.
+            // Do not reload the WebView: that would restart authentication and show
+            // the full-screen "Loading your CRM" screen.
+            String refreshCurrentPage = "(function(){"
+                    + "var buttons=Array.from(document.querySelectorAll('button'));"
+                    + "var refresh=buttons.find(function(button){"
+                    + "var label=(button.innerText||button.textContent||'').trim().toLowerCase();"
+                    + "var visible=!!(button.offsetWidth||button.offsetHeight||button.getClientRects().length);"
+                    + "return visible&&!button.disabled&&label.indexOf('refresh')===0;"
+                    + "});"
+                    + "if(!refresh)return false;"
+                    + "refresh.click();return true;"
+                    + "})()";
+            webView.evaluateJavascript(refreshCurrentPage, value -> {
+                if (!"true".equals(value)) {
+                    swipeRefreshLayout.setRefreshing(false);
+                    return;
+                }
+                new Handler(Looper.getMainLooper()).postDelayed(
+                        () -> swipeRefreshLayout.setRefreshing(false), 1800);
+            });
+        });
+        swipeRefreshLayout.setOnChildScrollUpCallback(
+                (parent, child) -> webView != null && webView.canScrollVertically(-1));
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
