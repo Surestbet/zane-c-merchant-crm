@@ -2,3 +2,6 @@ project_id = "pkgxchjqghscdybpjycb"
 
 [functions.deliver-business-alerts]
 verify_jwt = false
+
+[functions.admin-create-user]
+verify_jwt = true

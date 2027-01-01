@@ -6,7 +6,7 @@ import {
   Activity, AlertCircle, ArrowDownToLine, Building2, CalendarDays, MapPinned, LocateFixed,
   CheckCircle2, ChevronDown, ClipboardList, CreditCard, LayoutDashboard,
   LogOut, Menu, MessageCircle, Plus, Search, Settings, Store, Users,
-  Wallet, X, Target, TrendingUp, PhoneCall, FileText, Trophy, ShieldCheck
+  Wallet, X, Target, TrendingUp, PhoneCall, FileText, Trophy, ShieldCheck, Trash2
 } from 'lucide-react';
 
 const VAPID_PUBLIC_KEY = 'BNN-hcbHYkWys0efmvhHvLHHSviuxIn8RWl7XjFO9BbmQxF6eHl1eprZz5rhvMjGkSRQMa1kLDeK7w2irt-tzHs';
@@ -2060,6 +2060,7 @@ function FollowUpCentre({ isAdmin, setNotice }) {
   const [filter, setFilter] = useState('pending');
   const [busy, setBusy] = useState(false);
   const [editingOutcomeId, setEditingOutcomeId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [outcomeForm, setOutcomeForm] = useState({ call_result: 'answered', customer_response: '', commitment: '', next_follow_up_date: '' });
   const [form, setForm] = useState({
     store_id: '', follow_up_type: 'payment',
@@ -2121,6 +2122,20 @@ function FollowUpCentre({ isAdmin, setNotice }) {
     const { error } = await supabase.from('store_followups').update(payload).eq('id', item.id);
     if (error) setNotice(error.message);
     else { setNotice(status === 'completed' ? 'Follow-up marked completed.' : 'Follow-up reopened.'); await loadFollowups(); }
+    setBusy(false);
+  }
+
+  async function deleteFollowup(item) {
+    setBusy(true);
+    const { error } = await supabase.from('store_followups').delete().eq('id', item.id);
+    if (error) {
+      setNotice('Could not delete follow-up: ' + error.message);
+      setBusy(false);
+      return;
+    }
+    setNotice('Follow-up task deleted.');
+    setConfirmDeleteId(null);
+    await loadFollowups();
     setBusy(false);
   }
 
@@ -2213,7 +2228,7 @@ function FollowUpCentre({ isAdmin, setNotice }) {
             <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setEditingOutcomeId(null)}>Cancel</button><button type="button" className="primary-small" disabled={busy} onClick={() => saveCallOutcome(item)}>{busy ? 'Saving…' : 'Save call record'}</button></div>
           </div>}
           {item.follow_up_type === 'payment' && <div className="followup-balance"><span>Outstanding balance</span><strong>{money(balance.outstanding)}</strong>{balance.overdue > 0 && <small>{money(balance.overdue)} overdue</small>}</div>}
-          <div className="followup-actions"><button className="secondary-btn" disabled={busy} onClick={() => editingOutcomeId === item.id ? setEditingOutcomeId(null) : openOutcomeEditor(item)}>{editingOutcomeId === item.id ? 'Close call record' : item.call_result || item.customer_response || item.commitment ? 'Edit call record' : 'Record call outcome'}</button>{item.status === 'pending' ? <button className="primary-small" disabled={busy} onClick={() => updateFollowup(item, 'completed')}><CheckCircle2 size={14}/> Mark complete</button> : item.status === 'completed' ? <button className="secondary-btn" disabled={busy} onClick={() => updateFollowup(item, 'pending')}>Reopen</button> : null}{call && <a className="followup-call" href={call}><PhoneCall size={14}/> Call store</a>}{wa && <a className="followup-whatsapp" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14}/> WhatsApp</a>}</div>
+          <div className="followup-actions"><button className="secondary-btn" disabled={busy} onClick={() => editingOutcomeId === item.id ? setEditingOutcomeId(null) : openOutcomeEditor(item)}>{editingOutcomeId === item.id ? 'Close call record' : item.call_result || item.customer_response || item.commitment ? 'Edit call record' : 'Record call outcome'}</button>{item.status === 'pending' ? <button className="primary-small" disabled={busy} onClick={() => updateFollowup(item, 'completed')}><CheckCircle2 size={14}/> Mark complete</button> : item.status === 'completed' ? <button className="secondary-btn" disabled={busy} onClick={() => updateFollowup(item, 'pending')}>Reopen</button> : null}{call && <a className="followup-call" href={call}><PhoneCall size={14}/> Call store</a>}{wa && <a className="followup-whatsapp" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14}/> WhatsApp</a>}{confirmDeleteId === item.id ? <><span className="followup-delete-prompt">Delete this task?</span><button type="button" className="secondary-btn followup-delete" disabled={busy} onClick={() => deleteFollowup(item)}>{busy ? 'Deleting…' : 'Confirm delete'}</button><button type="button" className="secondary-btn" disabled={busy} onClick={() => setConfirmDeleteId(null)}>Keep task</button></> : <button type="button" className="secondary-btn followup-delete" disabled={busy} onClick={() => setConfirmDeleteId(item.id)}><Trash2 size={14}/> Delete</button>}</div>
         </article>;
       })}</div> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={23}/></div><strong>{busy ? 'Loading follow-ups…' : 'No follow-up tasks found'}</strong><span>Schedule a payment, order or relationship follow-up to get started.</span></div>}
     </div>
@@ -2824,7 +2839,10 @@ function UserAccessManagement({ currentUserId, setNotice }) {
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [creatingUser, setCreatingUser] = useState(false);
   const [form, setForm] = useState({ full_name: '', phone: '', address: '', position: '', role: 'representative', active: true });
+  const [newUser, setNewUser] = useState({ full_name: '', email: '', phone: '', address: '', position: '', role: 'representative' });
 
   async function loadUsers() {
     setBusy(true);
@@ -2832,7 +2850,7 @@ function UserAccessManagement({ currentUserId, setNotice }) {
       .from('profiles')
       .select('id,full_name,email,phone,address,position,role,active,created_at')
       .order('created_at', { ascending: false });
-    if (error) setNotice(error.message);
+    if (error) setNotice('Could not load users: ' + error.message);
     else setUsers(data || []);
     setBusy(false);
   }
@@ -2850,6 +2868,39 @@ function UserAccessManagement({ currentUserId, setNotice }) {
       active: user.active !== false
     });
     setNotice('');
+  }
+
+  async function createUser(event) {
+    event.preventDefault();
+    if (creatingUser) return;
+    if (!newUser.full_name.trim() || !newUser.email.trim()) {
+      setNotice('Enter the new user’s full name and email address.');
+      return;
+    }
+    setCreatingUser(true);
+    setNotice('');
+    try {
+      const { data, error } = await supabase.functions.invoke('admin-create-user', {
+        body: {
+          full_name: newUser.full_name.trim(),
+          email: newUser.email.trim(),
+          phone: newUser.phone.trim(),
+          address: newUser.address.trim(),
+          position: newUser.position.trim(),
+          role: newUser.role
+        }
+      });
+      if (error) throw new Error(error.message || 'The invitation could not be sent.');
+      if (data?.error) throw new Error(data.error);
+      setNotice(data?.message || 'User invitation sent successfully.');
+      setNewUser({ full_name: '', email: '', phone: '', address: '', position: '', role: 'representative' });
+      setShowCreateForm(false);
+      await loadUsers();
+    } catch (error) {
+      setNotice(error?.message || 'Could not create the user. Please try again.');
+    } finally {
+      setCreatingUser(false);
+    }
   }
 
   async function saveUser(event) {
@@ -2880,7 +2931,7 @@ function UserAccessManagement({ currentUserId, setNotice }) {
       role: form.role,
       active: form.active
     }).eq('id', editingId);
-    if (error) setNotice(error.message);
+    if (error) setNotice('Could not save user settings: ' + error.message);
     else {
       setNotice('User profile and access settings updated.');
       setEditingId('');
@@ -2906,9 +2957,20 @@ function UserAccessManagement({ currentUserId, setNotice }) {
       <div><span>Active accounts</span><strong>{activeCount}</strong><small>Can sign in to the CRM</small></div>
       <div><span>Active administrators</span><strong>{adminCount}</strong><small>Full administrative access</small></div>
     </div>
-    <div className="info-note"><CheckCircle2 size={18}/><span><strong>Adding a new login:</strong> First create the person's login in Supabase Dashboard → Authentication → Users. The CRM automatically creates their profile. Return here and refresh to edit their details, assign their role and activate or deactivate access. Never share an administrator login.</span></div>
     <div className="panel">
-      <div className="panel-heading"><div><h2>Registered users</h2><p>Administrators and sales representatives</p></div><button className="secondary-btn" type="button" onClick={loadUsers} disabled={busy}><Activity size={16}/>{busy ? 'Refreshing…' : 'Refresh'}</button></div>
+      <div className="panel-heading"><div><h2>Registered users</h2><p>Administrators and sales representatives</p></div><div className="row-actions"><button type="button" className="primary-small" onClick={() => { setShowCreateForm(value => !value); setEditingId(''); }}><Plus size={15}/>{showCreateForm ? 'Close form' : 'Create user'}</button><button className="secondary-btn" type="button" onClick={loadUsers} disabled={busy}><Activity size={16}/>{busy ? 'Refreshing…' : 'Refresh'}</button></div></div>
+      {showCreateForm && <form className="panel followup-form" onSubmit={createUser}>
+        <div className="panel-heading"><div><h3>Create a new CRM user</h3><p>An invitation email will be sent so the person can set their own password.</p></div><button type="button" className="icon-btn" onClick={() => setShowCreateForm(false)} aria-label="Close create user form"><X size={18}/></button></div>
+        <div className="store-form-grid">
+          <label>Full name *<input required value={newUser.full_name} onChange={event => setNewUser({...newUser,full_name:event.target.value})} placeholder="Full name"/></label>
+          <label>Email address *<input required type="email" value={newUser.email} onChange={event => setNewUser({...newUser,email:event.target.value})} placeholder="name@example.com"/></label>
+          <label>Phone number<input value={newUser.phone} onChange={event => setNewUser({...newUser,phone:event.target.value})}/></label>
+          <label>Position<input value={newUser.position} onChange={event => setNewUser({...newUser,position:event.target.value})} placeholder="Sales Representative / Manager"/></label>
+          <label>Role<select value={newUser.role} onChange={event => setNewUser({...newUser,role:event.target.value})}><option value="representative">Representative</option><option value="admin">Administrator</option></select></label>
+          <label className="wide-field">Address<input value={newUser.address} onChange={event => setNewUser({...newUser,address:event.target.value})}/></label>
+        </div>
+        <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setShowCreateForm(false)} disabled={creatingUser}>Cancel</button><button type="submit" className="primary-small" disabled={creatingUser}>{creatingUser ? 'Sending invitation…' : 'Create user & send invitation'}</button></div>
+      </form>}
       <div className="store-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name, email, phone or role…"/></div>
       {filteredUsers.length ? <div className="table-scroll"><table><thead><tr><th>User</th><th>Role</th><th>Position</th><th>Status</th><th>Action</th></tr></thead><tbody>
         {filteredUsers.map(user => <Fragment key={user.id}>
@@ -2934,10 +2996,9 @@ function UserAccessManagement({ currentUserId, setNotice }) {
         </Fragment>)}
       </tbody></table></div> : <div className="empty-state"><Users size={22}/><strong>{search ? 'No matching users' : 'No user profiles found'}</strong><span>{search ? 'Try another search.' : 'Refresh after creating a login account.'}</span></div>}
     </div>
-    <div className="info-note"><AlertCircle size={18}/><span><strong>Access protection:</strong> You cannot change your own role or deactivate your own account here. The system also prevents removing the last active administrator.</span></div>
+    <div className="info-note"><AlertCircle size={18}/><span><strong>Access protection:</strong> You cannot change your own role or deactivate your own account here. The system also prevents removing the last active administrator. New users receive an invitation email and create their own password.</span></div>
   </div>;
 }
-
 function SectionPlaceholder({ page, isAdmin }) {
   const descriptions = {
     Stores: 'Store profiles and assigned customer accounts will be managed here.',
