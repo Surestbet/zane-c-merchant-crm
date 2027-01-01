@@ -1258,7 +1258,7 @@ function StoreFinancialSummary({ setNotice }) {
     const monthStart = lagosToday.slice(0, 7) + '-01';
     const [year, month] = monthStart.split('-').map(Number);
     const nextMonthStart = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
-    const [storeResult, reportResult, invoiceResult, monthInvoiceResult, monthCollectionResult] = await Promise.all([
+    const [storeResult, reportResult, invoiceResult, monthInvoiceResult, monthCollectionResult, allInvoiceStoreResult] = await Promise.all([
       supabase.from('stores').select('id,store_name,city,lga,state,active').order('store_name'),
       supabase.from('invoice_financial_report')
         .select('store_id,target,invoice_amount,total_collected,outstanding,overdue_amount'),
@@ -1275,10 +1275,11 @@ function StoreFinancialSummary({ setNotice }) {
       supabase.from('collections')
         .select('invoice_id,amount')
         .gte('payment_date', monthStart)
-        .lt('payment_date', nextMonthStart)
+        .lt('payment_date', nextMonthStart),
+      supabase.from('sales_invoices').select('id,store_id')
     ]);
-    if (storeResult.error || reportResult.error || invoiceResult.error || monthInvoiceResult.error || monthCollectionResult.error) {
-      setNotice([storeResult.error, reportResult.error, invoiceResult.error, monthInvoiceResult.error, monthCollectionResult.error].filter(Boolean).map(e => e.message).join(' · '));
+    if (storeResult.error || reportResult.error || invoiceResult.error || monthInvoiceResult.error || monthCollectionResult.error || allInvoiceStoreResult.error) {
+      setNotice([storeResult.error, reportResult.error, invoiceResult.error, monthInvoiceResult.error, monthCollectionResult.error, allInvoiceStoreResult.error].filter(Boolean).map(e => e.message).join(' · '));
       setRows([]);
       setInvoices([]);
       setBusy(false);
@@ -1298,7 +1299,7 @@ function StoreFinancialSummary({ setNotice }) {
       totals.set(invoice.store_id, current);
     }
     const currentMonthByStore = new Map();
-    const monthInvoiceStore = new Map((invoiceResult.data || []).map(invoice => [invoice.id, invoice.store_id]));
+    const monthInvoiceStore = new Map((allInvoiceStoreResult.data || []).map(invoice => [invoice.id, invoice.store_id]));
     for (const invoice of (monthInvoiceResult.data || [])) {
       const current = currentMonthByStore.get(invoice.store_id) || { sales: 0, collected: 0 };
       current.sales += Number(invoice.achievement || 0);
