@@ -87,24 +87,25 @@ export default function App() {
     const lagosMonth = lagosNow.getUTCMonth();
     const monthStart = new Date(Date.UTC(lagosYear, lagosMonth, 1)).toISOString().slice(0, 10);
     const nextMonthStart = new Date(Date.UTC(lagosYear, lagosMonth + 1, 1)).toISOString().slice(0, 10);
-    const [stores, invoices, report, recent, target, monthInvoices] = await Promise.all([
+    const [stores, invoices, report, recent, target, monthInvoices, monthCollections] = await Promise.all([
       supabase.from('stores').select('id', { count: 'exact', head: true }),
       supabase.from('sales_invoices').select('id', { count: 'exact', head: true }),
-      supabase.from('invoice_financial_report').select('invoice_amount,total_collected,outstanding,overdue_amount'),
+      supabase.from('invoice_financial_report').select('outstanding,overdue_amount'),
       supabase.from('sales_invoices').select('id,invoice_number,supplied_date,achievement,store_id,is_opening_balance,stores(store_name)').gte('created_at', todayStart).lt('created_at', tomorrowStart).order('created_at', { ascending: false }),
       supabase.from('monthly_sales_targets').select('target_amount').eq('month_start', monthStart).maybeSingle(),
-      supabase.from('sales_invoices').select('achievement').gte('supplied_date', monthStart).lt('supplied_date', nextMonthStart).eq('is_opening_balance', false)
+      supabase.from('sales_invoices').select('achievement').gte('supplied_date', monthStart).lt('supplied_date', nextMonthStart).eq('is_opening_balance', false),
+      supabase.from('collections').select('amount').gte('payment_date', monthStart).lt('payment_date', nextMonthStart)
     ]);
-    if (stores.error || invoices.error || report.error || recent.error || target.error || monthInvoices.error) {
-      setNotice([stores.error, invoices.error, report.error, recent.error, target.error, monthInvoices.error].filter(Boolean).map(e => e.message).join(' · '));
+    if (stores.error || invoices.error || report.error || recent.error || target.error || monthInvoices.error || monthCollections.error) {
+      setNotice([stores.error, invoices.error, report.error, recent.error, target.error, monthInvoices.error, monthCollections.error].filter(Boolean).map(e => e.message).join(' · '));
       return;
     }
     const rows = report.data || [];
     setStats({
       stores: stores.count || 0,
       invoices: invoices.count || 0,
-      sales: rows.reduce((a, r) => a + Number(r.invoice_amount || 0), 0),
-      collections: rows.reduce((a, r) => a + Number(r.total_collected || 0), 0),
+      sales: (monthInvoices.data || []).reduce((total, row) => total + Number(row.achievement || 0), 0),
+      collections: (monthCollections.data || []).reduce((total, row) => total + Number(row.amount || 0), 0),
       outstanding: rows.reduce((a, r) => a + Number(r.outstanding || 0), 0),
       overdue: rows.reduce((a, r) => a + Number(r.overdue_amount || 0), 0)
     });
@@ -251,8 +252,8 @@ function Overview({ stats, recentInvoices, isAdmin, refresh, monthlyTarget, mont
   const cards = [
     ['Total stores', stats.stores, Building2, 'Registered customer stores', 'number'],
     ['Invoices', stats.invoices, ClipboardList, 'Recorded supply invoices', 'number'],
-    ['Total sales', money(stats.sales), CreditCard, 'Value of supplies recorded', 'money'],
-    ['Collections', money(stats.collections), Wallet, 'Payments allocated to invoices', 'money'],
+    ['Monthly sales', money(stats.sales), CreditCard, 'Supplies recorded this month', 'money'],
+    ['Monthly collections', money(stats.collections), Wallet, 'Payments received this month', 'money'],
     ['Outstanding', money(stats.outstanding), ArrowDownToLine, 'Unpaid invoice balances', 'money'],
     ['Overdue', money(stats.overdue), AlertCircle, 'Outstanding past due date', 'money']
   ];
