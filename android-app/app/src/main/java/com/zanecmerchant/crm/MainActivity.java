@@ -12,19 +12,28 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
 public class MainActivity extends Activity {
     private static final String CRM_URL = "https://surestbet.github.io/zane-c-merchant-crm/";
     private static final String SUPABASE_HOST = "pkgxchjqghscdybpjycb.supabase.co";
     private static final int FILE_CHOOSER_REQUEST = 4102;
 
     private WebView webView;
+    private SwipeRefreshLayout swipeRefreshLayout;
     private ValueCallback<Uri[]> filePathCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        swipeRefreshLayout = new SwipeRefreshLayout(this);
         webView = new WebView(this);
+        swipeRefreshLayout.setColorSchemeResources(android.R.color.holo_blue_dark,
+                android.R.color.holo_blue_light);
+        swipeRefreshLayout.setDistanceToTriggerSync(180);
+        swipeRefreshLayout.setOnRefreshListener(() -> webView.reload());
+        swipeRefreshLayout.setOnChildScrollUpCallback((parent, child) -> webView.getScrollY() > 0);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
@@ -38,6 +47,11 @@ public class MainActivity extends Activity {
         webView.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
         webView.getSettings().setSupportMultipleWindows(false);
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                swipeRefreshLayout.setRefreshing(false);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return openUrl(request.getUrl());
@@ -64,7 +78,11 @@ public class MainActivity extends Activity {
             }
         });
 
-        setContentView(webView);
+        swipeRefreshLayout.addView(webView,
+                new SwipeRefreshLayout.LayoutParams(
+                        SwipeRefreshLayout.LayoutParams.MATCH_PARENT,
+                        SwipeRefreshLayout.LayoutParams.MATCH_PARENT));
+        setContentView(swipeRefreshLayout);
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl(CRM_URL);
         }
