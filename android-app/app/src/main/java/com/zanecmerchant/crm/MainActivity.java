@@ -135,7 +135,9 @@ public class MainActivity extends Activity {
                     body.put("user_id", userId);
                     body.put("token", token);
                     body.put("platform", "android");
-                    body.put("updated_at", java.time.Instant.now().toString());
+                    java.text.SimpleDateFormat formatter = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US);
+                    formatter.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                    body.put("updated_at", formatter.format(new java.util.Date()));
                     byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
                     try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
                     int status = connection.getResponseCode();
