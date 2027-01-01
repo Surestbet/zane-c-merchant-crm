@@ -815,7 +815,7 @@ function CollectionsManager({ isAdmin, setNotice }) {
   const collectionMonthOptions = [...new Set([
     '2026-12',
     currentLagosMonth,
-    ...rows.map(row => String(row.payment_date || '').slice(0, 7)).filter(month => /^\\d{4}-\\d{2}$/.test(month))
+    ...rows.map(row => String(row.payment_date || '').slice(0, 7)).filter(month => /^\d{4}-\d{2}$/.test(month))
   ])].sort((a, b) => b.localeCompare(a));
   const monthlyCollectionRows = rows.filter(row => String(row.payment_date || '').startsWith(selectedCollectionMonth));
   const monthlyCollectionTotal = monthlyCollectionRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
