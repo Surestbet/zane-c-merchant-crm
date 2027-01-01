@@ -1,0 +1,1 @@
+Build configuration uses the Android SDK preinstalled on GitHub Actions runners and compiles a debug APK with Gradle.
