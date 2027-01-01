@@ -2895,6 +2895,8 @@ function UserAccessManagement({ currentUserId, setNotice }) {
   const [busy, setBusy] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [creatingUser, setCreatingUser] = useState(false);
+  const [deleteConfirmId, setDeleteConfirmId] = useState('');
+  const [deletingUserId, setDeletingUserId] = useState('');
   const [form, setForm] = useState({ full_name: '', phone: '', address: '', position: '', role: 'representative', active: true });
   const [newUser, setNewUser] = useState({ full_name: '', email: '', phone: '', address: '', position: '', role: 'representative' });
 
@@ -2902,7 +2904,8 @@ function UserAccessManagement({ currentUserId, setNotice }) {
     setBusy(true);
     const { data, error } = await supabase
       .from('profiles')
-      .select('id,full_name,email,phone,address,position,role,active,created_at')
+      .select('id,full_name,email,phone,address,position,role,active,created_at,deleted_at')
+      .is('deleted_at', null)
       .order('created_at', { ascending: false });
     if (error) setNotice('Could not load users: ' + error.message);
     else setUsers(data || []);
@@ -2954,6 +2957,31 @@ function UserAccessManagement({ currentUserId, setNotice }) {
       setNotice(error?.message || 'Could not create the user. Please try again.');
     } finally {
       setCreatingUser(false);
+    }
+  }
+
+  async function deleteUser(user) {
+    if (!user?.id || deletingUserId) return;
+    if (user.id === currentUserId) {
+      setNotice('You cannot delete your own administrator account.');
+      return;
+    }
+    setDeletingUserId(user.id);
+    setNotice('');
+    try {
+      const { data, error } = await supabase.functions.invoke('admin-delete-user', {
+        body: { user_id: user.id }
+      });
+      if (error) throw new Error(error.message || 'The user could not be deleted.');
+      if (data?.error) throw new Error(data.error);
+      setDeleteConfirmId('');
+      setEditingId('');
+      setNotice(data?.message || 'User deleted successfully.');
+      await loadUsers();
+    } catch (error) {
+      setNotice(error?.message || 'Could not delete this user. Please try again.');
+    } finally {
+      setDeletingUserId('');
     }
   }
 
@@ -3033,7 +3061,20 @@ function UserAccessManagement({ currentUserId, setNotice }) {
             <td>{user.role === 'admin' ? 'Administrator' : 'Representative'}</td>
             <td>{user.position || '—'}</td>
             <td><span className={user.active === false ? 'status-inactive' : 'status-active'}>{user.active === false ? 'Inactive' : 'Active'}</span></td>
-            <td><div className="row-actions"><button type="button" onClick={() => startEdit(user)}>Edit access</button></div></td>
+            <td>
+              <div className="row-actions">
+                <button type="button" onClick={() => { setDeleteConfirmId(''); startEdit(user); }}>Edit access</button>
+                {user.id !== currentUserId && <button type="button" className="user-delete" onClick={() => { setEditingId(''); setDeleteConfirmId(value => value === user.id ? '' : user.id); }} disabled={Boolean(deletingUserId)}>Delete user</button>}
+              </div>
+              {deleteConfirmId === user.id && <div className="user-delete-confirm">
+                <strong>Delete {user.full_name || user.email}?</strong>
+                <span>Their login and access will be removed. Sales, collections, visits and other history will be kept.</span>
+                <div className="row-actions">
+                  <button type="button" className="user-delete" onClick={() => deleteUser(user)} disabled={Boolean(deletingUserId)}>{deletingUserId === user.id ? 'Deleting…' : 'Confirm delete'}</button>
+                  <button type="button" onClick={() => setDeleteConfirmId('')} disabled={Boolean(deletingUserId)}>Cancel</button>
+                </div>
+              </div>}
+            </td>
           </tr>
           {editingId === user.id && <tr className="invoice-inline-edit-row"><td colSpan={5}><form className="invoice-inline-edit-form" onSubmit={saveUser}>
             <div className="panel-heading"><div><h3>Edit user — {user.full_name || user.email}</h3><p>Changes apply to this person's CRM profile and access.</p></div><button type="button" className="icon-btn" onClick={() => setEditingId('')}><X size={18}/></button></div>
