@@ -26,7 +26,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
-    private static final String CRM_URL = "https://surestbet.github.io/zane-c-merchant-crm/";
+    private static final String CRM_URL = "https://zane-c-merchant-crm.pages.dev/";
     private static final String SUPABASE_URL = "https://pkgxchjqghscdybpjycb.supabase.co";
     private static final String SUPABASE_ANON_KEY = "sb_publishable_9J1zUnt6nz6iHTjZhxmvxQ_fQdsNRYa";
     private static final int FILE_CHOOSER_REQUEST = 4102;
@@ -176,7 +176,7 @@ public class MainActivity extends Activity {
         String scheme = uri.getScheme();
         String host = uri.getHost();
         boolean trustedHttpsHost = "https".equalsIgnoreCase(scheme)
-                && ("surestbet.github.io".equalsIgnoreCase(host)
+                && ("zane-c-merchant-crm.pages.dev".equalsIgnoreCase(host)
                 || "pkgxchjqghscdybpjycb.supabase.co".equalsIgnoreCase(host));
         if (trustedHttpsHost) return false;
         try {
