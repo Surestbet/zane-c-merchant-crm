@@ -3201,10 +3201,11 @@ function UserAccessManagement({ currentUserId, setNotice }) {
       <div><h2>User &amp; access management</h2><p>Manage registered CRM accounts, user details, roles and account access.</p></div>
       <span className="status-active">ADMIN ONLY</span>
     </div>
-    <div className="store-year-summary">
-      <div><span>Registered accounts</span><strong>{users.length}</strong><small>All CRM profiles</small></div>
-      <div><span>Active accounts</span><strong>{activeCount}</strong><small>Can sign in to the CRM</small></div>
-      <div><span>Active administrators</span><strong>{adminCount}</strong><small>Full administrative access</small></div><div><span>Limited admins</span><strong>{limitedAdminCount}</strong><small>Restricted access</small></div>
+    <div className="user-access-stats">
+      <div className="user-access-stat-card"><span>Registered accounts</span><strong>{users.length}</strong><small>All CRM profiles</small></div>
+      <div className="user-access-stat-card"><span>Active accounts</span><strong>{activeCount}</strong><small>Can sign in to the CRM</small></div>
+      <div className="user-access-stat-card"><span>Active administrators</span><strong>{adminCount}</strong><small>Full administrative access</small></div>
+      <div className="user-access-stat-card"><span>Limited admins</span><strong>{limitedAdminCount}</strong><small>Restricted access</small></div>
     </div>
     <div className="panel">
       <div className="panel-heading"><div><h2>Registered users</h2><p>Administrators and sales representatives</p></div><div className="row-actions"><button type="button" className="primary-small" onClick={() => { setShowCreateForm(value => !value); setEditingId(''); }}><Plus size={15}/>{showCreateForm ? 'Close form' : 'Create user'}</button><button className="secondary-btn" type="button" onClick={loadUsers} disabled={busy}><Activity size={16}/>{busy ? 'Refreshing…' : 'Refresh'}</button></div></div>
