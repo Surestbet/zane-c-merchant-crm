@@ -2082,3 +2082,38 @@
     width:165px !important;
   }
 }
+
+
+/* Sales & Invoices — keep every Outstanding Balance amount fully readable. */
+.app-shell .sales-invoices-workspace .table-scroll th:nth-child(8),
+.app-shell .sales-invoices-workspace .table-scroll td:nth-child(8) {
+  min-width:190px !important;
+  width:190px !important;
+  max-width:none !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  overflow-wrap:normal !important;
+  word-break:normal !important;
+  text-align:right !important;
+  font-variant-numeric:tabular-nums;
+}
+.app-shell .sales-invoices-workspace .table-scroll td:nth-child(8).amount {
+  display:table-cell !important;
+  padding:12px 14px !important;
+  font-family:Manrope,'DM Sans',sans-serif !important;
+  font-size:12px !important;
+  font-weight:800 !important;
+  letter-spacing:normal !important;
+  line-height:1.4 !important;
+}
+.app-shell .sales-invoices-workspace .table-scroll th:nth-child(8) {
+  padding-left:14px !important;
+  padding-right:14px !important;
+}
+@media(max-width:760px) {
+  .app-shell .sales-invoices-workspace .table-scroll th:nth-child(8),
+  .app-shell .sales-invoices-workspace .table-scroll td:nth-child(8) {
+    min-width:190px !important;
+    width:190px !important;
+  }
+}
