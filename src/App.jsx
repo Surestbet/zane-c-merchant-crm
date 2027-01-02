@@ -378,11 +378,13 @@ export default function App() {
       </aside>
       {mobileMenu && <button className="scrim" onClick={() => setMobileMenu(false)} aria-label="Close menu"/>}
       <main className="main-area">
-        <header className="topbar"><button className="menu-toggle" onClick={() => setMobileMenu(true)}><Menu/></button><div className="breadcrumb">{page}</div><div className="topbar-right">{!isLimitedAdmin && <button type="button" className="header-avatar-button" onClick={() => avatarInputRef.current?.click()} title="Upload or change profile picture" disabled={avatarBusy}>
-          {profile.avatar_url ? <img className="avatar small avatar-image" src={profile.avatar_url} alt="Profile"/> : <span className="avatar small">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</span>}
-          <span className="avatar-edit-mark">{avatarBusy ? '…' : '＋'}</span>
-        </button>
-        <input ref={avatarInputRef} className="hidden-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={uploadAvatar}/>}</div></header>
+        <header className="topbar"><button className="menu-toggle" onClick={() => setMobileMenu(true)}><Menu/></button><div className="breadcrumb">{page}</div><div className="topbar-right">{!isLimitedAdmin && <>
+          <button type="button" className="header-avatar-button" onClick={() => avatarInputRef.current?.click()} title="Upload or change profile picture" disabled={avatarBusy}>
+            {profile.avatar_url ? <img className="avatar small avatar-image" src={profile.avatar_url} alt="Profile"/> : <span className="avatar small">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</span>}
+            <span className="avatar-edit-mark">{avatarBusy ? '…' : '＋'}</span>
+          </button>
+          <input ref={avatarInputRef} className="hidden-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={uploadAvatar}/>
+        </>}</div></header>
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
