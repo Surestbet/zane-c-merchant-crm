@@ -1813,3 +1813,35 @@
     grid-column:1;
   }
 }
+
+
+/* Match Outstanding Stores heading and refresh spacing to the Overdue Stores layout. */
+.app-shell .outstanding-stores-workspace > .section-title {
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:8px 12px !important;
+  margin:8px 0 12px !important;
+}
+.app-shell .outstanding-stores-workspace > .section-title > div:first-child {
+  flex:1 1 auto;
+  min-width:0;
+}
+.app-shell .outstanding-stores-workspace > .section-title > button {
+  flex:0 0 auto;
+  margin:0 !important;
+  white-space:nowrap;
+}
+@media(max-width:760px) {
+  .app-shell .outstanding-stores-workspace > .section-title {
+    flex-direction:row !important;
+    align-items:center !important;
+    gap:8px !important;
+    margin:6px 0 11px !important;
+  }
+  .app-shell .outstanding-stores-workspace > .section-title h2 {
+    font-size:17px;
+  }
+  .app-shell .outstanding-stores-workspace > .section-title p {
+    margin-top:2px;
+  }
+}
