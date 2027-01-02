@@ -552,6 +552,20 @@ function StoresManager({ isAdmin, setNotice }) {
       <div><h2>Store directory</h2><p>{isAdmin ? 'Add and maintain your supermarket and KAM store records.' : 'Register new stores and manage the stores assigned to your sales account.'}</p></div>
       <div className="store-actions"><button className="secondary-btn" onClick={loadStores}>Refresh</button><button className="primary-small" onClick={startNew}><Plus size={15}/> Add store</button></div>
     </div>
+    {showForm && !editingId && <form className="panel store-form" onSubmit={saveStore}>
+      <div className="panel-heading"><div><h2>{editingId ? 'Edit store details' : 'Add a new store'}</h2><p>Enter the supermarket or KAM store information.</p></div><button type="button" className="icon-btn" onClick={() => setShowForm(false)}><X size={18}/></button></div>
+      <div className="store-form-grid">
+        <label>Store name *<input required value={form.store_name} onChange={e => setForm({...form,store_name:e.target.value})} placeholder="e.g. ABC Supermarket"/></label>
+        <label>Contact person<input value={form.contact_person} onChange={e => setForm({...form,contact_person:e.target.value})} placeholder="Contact name"/></label>
+        <label>Phone number<input value={form.phone} onChange={e => setForm({...form,phone:e.target.value})} placeholder="080…"/></label>
+        <label>Email address<input type="email" value={form.email} onChange={e => setForm({...form,email:e.target.value})} placeholder="Optional"/></label>
+        <label>City / Town<input value={form.city} onChange={e => setForm({...form,city:e.target.value})} placeholder="Benin City"/></label>
+        <label>Local Government Area<input value={form.lga} onChange={e => setForm({...form,lga:e.target.value})} placeholder="Oredo"/></label>
+        <label>State<input value={form.state} onChange={e => setForm({...form,state:e.target.value})}/></label>
+        <label className="wide-field">Address<input value={form.address} onChange={e => setForm({...form,address:e.target.value})} placeholder="Street address"/></label>
+      </div>
+      <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save store'}</button></div>
+</form>}
     <div className="panel">
       <div className="panel-heading"><div><h2>Registered stores</h2><p>Select one or more stores to delete them and their linked records.</p></div><div className="store-actions"><span className="table-count">{filtered.length} stores</span>{isAdmin && <button className="danger-btn" disabled={busy || selectedIds.length===0} onClick={() => deleteStores(filtered.filter(store => selectedIds.includes(store.id)))}>Delete selected ({selectedIds.length})</button>}</div></div>
       <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search store, contact, phone or town…"/></div>
@@ -569,20 +583,7 @@ function StoresManager({ isAdmin, setNotice }) {
       </div>
       <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save store'}</button></div>
 </form></td></tr>}</Fragment>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Store size={23}/></div><strong>{search ? 'No matching stores' : 'No stores added yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Add store to register your first supermarket or KAM store.' : 'No stores are assigned to your account yet.'}</span></div>}
-    {showForm && !editingId && <form className="panel store-form" onSubmit={saveStore}>
-      <div className="panel-heading"><div><h2>{editingId ? 'Edit store details' : 'Add a new store'}</h2><p>Enter the supermarket or KAM store information.</p></div><button type="button" className="icon-btn" onClick={() => setShowForm(false)}><X size={18}/></button></div>
-      <div className="store-form-grid">
-        <label>Store name *<input required value={form.store_name} onChange={e => setForm({...form,store_name:e.target.value})} placeholder="e.g. ABC Supermarket"/></label>
-        <label>Contact person<input value={form.contact_person} onChange={e => setForm({...form,contact_person:e.target.value})} placeholder="Contact name"/></label>
-        <label>Phone number<input value={form.phone} onChange={e => setForm({...form,phone:e.target.value})} placeholder="080…"/></label>
-        <label>Email address<input type="email" value={form.email} onChange={e => setForm({...form,email:e.target.value})} placeholder="Optional"/></label>
-        <label>City / Town<input value={form.city} onChange={e => setForm({...form,city:e.target.value})} placeholder="Benin City"/></label>
-        <label>Local Government Area<input value={form.lga} onChange={e => setForm({...form,lga:e.target.value})} placeholder="Oredo"/></label>
-        <label>State<input value={form.state} onChange={e => setForm({...form,state:e.target.value})}/></label>
-        <label className="wide-field">Address<input value={form.address} onChange={e => setForm({...form,address:e.target.value})} placeholder="Street address"/></label>
-      </div>
-      <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save store'}</button></div>
-</form>}
+
     </div>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Store records are kept separate from sales.</strong> The same supermarket can have many invoices without creating duplicate store profiles.</span></div>
   </div>;
