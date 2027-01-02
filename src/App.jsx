@@ -912,7 +912,7 @@ function CollectionsManager({ isAdmin, setNotice }) {
     editingId && form.store_id === editingOriginalStoreId ? editingOriginalAmount : 0
   ));
 
-  return <div className="stores-workspace">
+  return <div className="stores-workspace customer-collections-workspace">
     <div className="section-title">
       <div><h2>Customer collections</h2><p>{isAdmin ? 'Record a payment using the store name. The CRM allocates it to the oldest unpaid invoices first.' : 'View payments recorded for your assigned stores.'}</p></div>
       <div className="store-actions"><button className="secondary-btn" onClick={loadCollections}>Refresh</button>{isAdmin && <button className="primary-small" onClick={startNew}><Plus size={15}/> Record payment</button>}</div>
