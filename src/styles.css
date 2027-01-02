@@ -1515,3 +1515,37 @@
 :root[data-theme="dark"] .team-chat-attach{background:#30483b;color:#d8e9de}
 :root[data-theme="dark"] .team-chat-replying,:root[data-theme="dark"] .team-chat-file-chip{background:#263a30;color:#dcebe1}
 @media(max-width:600px){.team-chat-shell{border-radius:12px}.team-chat-header{padding:12px}.team-chat-brand-icon{width:37px;height:37px}.team-chat-brand h2{font-size:15px}.team-chat-refresh{padding:7px 9px}.team-chat-members{padding:9px 11px}.team-chat-wallpaper{height:calc(100dvh - 360px);min-height:290px;padding:13px 9px}.team-chat-bubble{max-width:88%;padding:8px 9px}.team-chat-message-text{font-size:13px}.team-chat-composer{padding:9px}.team-chat-compose-hint{padding-left:4px;text-align:center}}
+
+
+/* Store Financial Summary — keep the full annual amount readable. */
+.app-shell .store-financial-summary-workspace .store-year-total-card {
+  min-width:0;
+}
+.app-shell .store-financial-summary-workspace .store-year-total-card strong {
+  display:block;
+  width:100%;
+  font-size:clamp(15px,1.65vw,22px) !important;
+  line-height:1.35 !important;
+  white-space:normal !important;
+  overflow-wrap:anywhere !important;
+  word-break:normal !important;
+  font-variant-numeric:tabular-nums;
+}
+.app-shell .store-financial-summary-workspace .store-year-table th:last-child,
+.app-shell .store-financial-summary-workspace .store-year-table td:last-child {
+  min-width:150px;
+  white-space:nowrap;
+}
+@media(max-width:760px) {
+  .app-shell .store-financial-summary-workspace .store-year-summary {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .app-shell .store-financial-summary-workspace .store-year-total-card {
+    grid-column:1 / -1;
+  }
+  .app-shell .store-financial-summary-workspace .store-year-total-card strong {
+    font-size:clamp(16px,4.8vw,21px) !important;
+    overflow-wrap:normal !important;
+    word-break:normal !important;
+  }
+}
