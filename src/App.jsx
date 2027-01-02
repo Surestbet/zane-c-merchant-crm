@@ -397,7 +397,7 @@ export default function App() {
               <button type="button" className="notification-later" onClick={() => setShowNotificationPrompt(false)}>Not now</button>
             </div>
           </div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} refreshing={refreshingDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget} onNavigate={nextPage => { setPage(nextPage); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Monthly Report' && (isAdmin || isLimitedAdmin) ? <MonthlyReport isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin || isLimitedAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <div className="representative-activity-visits-workspace"><RepresentativeActivityReport setNotice={setNotice}/></div> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} isReadOnly={isLimitedAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' ? <AppSettings isAdmin={isAdmin} userId={session.user.id} darkMode={darkMode} setDarkMode={setDarkMode} enablePushNotifications={enablePushNotifications} pushBusy={pushBusy} setNotice={setNotice}/> : page === 'User & Access Management' && isAdmin ? <UserAccessManagement currentUserId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} refreshing={refreshingDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget} onNavigate={nextPage => { setPage(nextPage); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Monthly Report' && (isAdmin || isLimitedAdmin) ? <MonthlyReport isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin || isLimitedAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <div className="representative-activity-visits-workspace"><RepresentativeActivityReport setNotice={setNotice}/></div> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} isReadOnly={isLimitedAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' ? <AppSettings isAdmin={isAdmin} userId={session.user.id} darkMode={darkMode} setDarkMode={setDarkMode} enablePushNotifications={enablePushNotifications} pushBusy={pushBusy} setNotice={setNotice}/> : page === 'User & Access Management' && isAdmin ? <UserAccessManagement currentUserId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -741,7 +741,8 @@ function InvoicesManager({ isAdmin, setNotice }) {
 }
 
 
-function CollectionsManager({ isAdmin, setNotice }) {
+function CollectionsManager({ isAdmin, isLimitedAdmin, setNotice }) {
+  const canRecord = isAdmin || isLimitedAdmin;
   const blank = { store_id: '', amount: '', payment_date: '', method: 'Bank transfer', reference: '', notes: '' };
   const [rows, setRows] = useState([]);
   const [stores, setStores] = useState([]);
@@ -761,7 +762,7 @@ function CollectionsManager({ isAdmin, setNotice }) {
     setBusy(true);
     const [paymentResult, storeResult, balanceResult] = await Promise.all([
       supabase.from('collections')
-        .select('id,receipt_group,invoice_id,amount,payment_date,reference,method,notes,sales_invoices(store_id,invoice_number,achievement,stores(id,store_name))')
+        .select('id,receipt_group,invoice_id,amount,payment_date,reference,method,notes,created_by,profiles!collections_created_by_fkey(full_name),sales_invoices(store_id,invoice_number,achievement,stores(id,store_name)))'
         .order('payment_date', { ascending: false }),
       supabase.from('stores').select('id,store_name').order('store_name'),
       supabase.from('invoice_financial_report').select('store_id,outstanding')
@@ -795,7 +796,7 @@ function CollectionsManager({ isAdmin, setNotice }) {
         if (!grouped.has(key)) grouped.set(key, {
           id: key, receipt_group: payment.receipt_group, store_id: storeId, store_name: storeName,
           payment_date: payment.payment_date, method: payment.method, reference: payment.reference,
-          notes: payment.notes, amount: 0, invoice_names: [], allocation_ids: []
+          notes: payment.notes, created_by: payment.created_by, recorded_by: payment.profiles?.full_name || 'Unknown admin', amount: 0, invoice_names: [], allocation_ids: []
         });
         const group = grouped.get(key);
         group.amount += Number(payment.amount || 0);
@@ -848,7 +849,7 @@ function CollectionsManager({ isAdmin, setNotice }) {
 
   async function savePayment(e) {
     e.preventDefault();
-    if (!isAdmin) return;
+    if (!canRecord || (editingId && !isAdmin)) return;
     if (!form.store_id) { setNotice('Please select the store making this payment.'); return; }
     if (!(Number(form.amount) > 0)) { setNotice('Enter a payment amount greater than zero.'); return; }
     const wasEditing = Boolean(editingId);
@@ -919,10 +920,10 @@ function CollectionsManager({ isAdmin, setNotice }) {
 
   return <div className="stores-workspace customer-collections-workspace">
     <div className="section-title">
-      <div><h2>Customer collections</h2><p>{isAdmin ? 'Record a payment using the store name. The CRM allocates it to the oldest unpaid invoices first.' : 'View payments recorded for your assigned stores.'}</p></div>
-      <div className="store-actions"><button className="secondary-btn" onClick={loadCollections}>Refresh</button>{isAdmin && <button className="primary-small" onClick={startNew}><Plus size={15}/> Record payment</button>}</div>
+      <div><h2>Customer collections</h2><p>{canRecord ? 'Record a payment using the store name. The CRM allocates it to the oldest unpaid invoices first.' : 'View payments recorded for your assigned stores.'}</p></div>
+      <div className="store-actions"><button className="secondary-btn" onClick={loadCollections}>Refresh</button>{canRecord && <button className="primary-small" onClick={startNew}><Plus size={15}/> Record payment</button>}</div>
     </div>
-    {showForm && isAdmin && <div className="panel collection-editor-panel">
+    {showForm && canRecord && <div className="panel collection-editor-panel">
       <form className="invoice-inline-edit-form" onSubmit={savePayment}>
         <div className="panel-heading"><div><h3>{editingId ? 'Edit store payment' : 'Record store payment'}</h3><p>Choose any registered store. Its outstanding balance appears beside the amount you enter.</p></div><button type="button" className="icon-btn" onClick={closeEditor}><X size={18}/></button></div>
         <div className="store-form-grid">
@@ -953,7 +954,7 @@ function CollectionsManager({ isAdmin, setNotice }) {
     <div className="panel">
       <div className="panel-heading"><div><h2>Payment records</h2><p>Showing payments received in January 2027. Older payments remain available in Monthly Collections.</p></div><span className="table-count">{filtered.length} payments</span></div>
       <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search store, date or reference…"/></div>
-      {busy && rows.length === 0 ? <div className="empty-state">Loading payments…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Payment date</th><th>Store Name</th><th>Allocated invoices</th><th>Method / Reference</th><th className="right">Amount received</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(row => <tr key={row.id} className={editingId === row.receipt_group ? 'invoice-row-editing' : ''}><td>{row.payment_date || '—'}</td><td><strong>{row.store_name}</strong></td><td>{row.invoice_names.length} invoice(s)</td><td>{row.method || '—'}<br/><small>{row.reference || '—'}</small></td><td className="right amount">{money(row.amount)}</td>{isAdmin && <td><div className="row-actions">{row.receipt_group ? <button onClick={() => editPayment(row)}>{editingId === row.receipt_group ? 'Editing' : 'Edit'}</button> : <><input aria-label="Actual payment date" type="date" value={dateEdits[row.id] ?? row.payment_date ?? ''} onChange={e => setDateEdits(old => ({...old,[row.id]:e.target.value}))}/><button disabled={busy} onClick={() => saveImportedPaymentDate(row)}>Save date</button></>}<button className="danger-action" onClick={() => deletePayment(row)}>Delete</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Wallet size={23}/></div><strong>{search ? 'No matching payments' : 'No payments recorded yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Record payment to enter a customer collection.' : 'Payments for your assigned stores will appear here.'}</span></div>}
+      {busy && rows.length === 0 ? <div className="empty-state">Loading payments…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Payment date</th><th>Store Name</th><th>Allocated invoices</th><th>Method / Reference</th><th>Recorded by</th><th className="right">Amount received</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>{filtered.map(row => <tr key={row.id} className={editingId === row.receipt_group ? 'invoice-row-editing' : ''}><td>{row.payment_date || '—'}</td><td><strong>{row.store_name}</strong></td><td>{row.invoice_names.length} invoice(s)</td><td>{row.method || '—'}<br/><small>{row.reference || '—'}</small></td><td><strong>{row.recorded_by}</strong></td><td className="right amount">{money(row.amount)}</td>{isAdmin && <td><div className="row-actions">{row.receipt_group ? <button onClick={() => editPayment(row)}>{editingId === row.receipt_group ? 'Editing' : 'Edit'}</button> : <><input aria-label="Actual payment date" type="date" value={dateEdits[row.id] ?? row.payment_date ?? ''} onChange={e => setDateEdits(old => ({...old,[row.id]:e.target.value}))}/><button disabled={busy} onClick={() => saveImportedPaymentDate(row)}>Save date</button></>}<button className="danger-action" onClick={() => deletePayment(row)}>Delete</button></div></td>}</tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon"><Wallet size={23}/></div><strong>{search ? 'No matching payments' : 'No payments recorded yet'}</strong><span>{search ? 'Try another search.' : isAdmin ? 'Use Record payment to enter a customer collection.' : 'Payments for your assigned stores will appear here.'}</span></div>}
       {filtered.length > 0 && <div className="collection-total"><span>Total in this list</span><strong>{money(total)}</strong></div>}
     </div>
     <div className="panel monthly-collections-panel">
@@ -968,8 +969,8 @@ function CollectionsManager({ isAdmin, setNotice }) {
         <div><span>Total collected — {selectedMonthLabel}</span><strong>{moneyExact(monthlyCollectionTotal)}</strong><small>Based only on recorded payment dates</small></div>
         <div><span>Payment receipts</span><strong>{monthlyCollectionRows.length}</strong><small>Receipts recorded for this month</small></div>
       </div>
-      {monthlyCollectionRows.length > 0 ? <div className="table-scroll"><table><thead><tr><th>Payment date</th><th>Store</th><th>Method / Reference</th><th className="right">Amount received</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>
-        {monthlyCollectionRows.map(row => <tr key={row.id}><td>{row.payment_date || '—'}</td><td><strong>{row.store_name}</strong></td><td>{row.method || '—'}<br/><small>{row.reference || '—'}</small></td><td className="right amount">{moneyExact(row.amount)}</td>{isAdmin && <td><button className="danger-action" disabled={busy} onClick={() => deletePayment(row)}>Delete</button></td>}</tr>)}
+      {monthlyCollectionRows.length > 0 ? <div className="table-scroll"><table><thead><tr><th>Payment date</th><th>Store</th><th>Method / Reference</th><th>Recorded by</th><th className="right">Amount received</th>{isAdmin && <th>Action</th>}</tr></thead><tbody>
+        {monthlyCollectionRows.map(row => <tr key={row.id}><td>{row.payment_date || '—'}</td><td><strong>{row.store_name}</strong></td><td>{row.method || '—'}<br/><small>{row.reference || '—'}</small></td><td><strong>{row.recorded_by}</strong></td><td className="right amount">{moneyExact(row.amount)}</td>{isAdmin && <td><button className="danger-action" disabled={busy} onClick={() => deletePayment(row)}>Delete</button></td>}</tr>)}
       </tbody></table></div> : <div className="empty-state"><strong>No collections recorded for {selectedMonthLabel}</strong><span>When payments with dates in this month are recorded, they will appear here.</span></div>}
     </div>
     <div className="info-note"><CheckCircle2 size={18}/><span><strong>Automatic payment allocation.</strong> A store payment is applied to its oldest unpaid invoice first, then to the next oldest invoice if money remains. Payments cannot exceed the store’s total outstanding balance.</span></div>
