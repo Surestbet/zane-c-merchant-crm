@@ -20,7 +20,7 @@ function urlBase64ToUint8Array(value) {
 
 const navItems = [
   ['Overview', LayoutDashboard], ['Store Finder', MapPinned], ['Stores', Store], ['Excel Import', ArrowDownToLine], ['Sales & Invoices', ClipboardList], ['Monthly Report', CalendarDays],
-  ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Store Account Statement', FileText], ['Quarterly Store Ranking', Trophy], ['Representatives', Users], ['Representative Performance', Activity], ['Representative Activity & Visits', ClipboardList], ['Activities', Activity],
+  ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Store Account Statement', FileText], ['Quarterly Store Ranking', Trophy], ['FSS Team', Users], ['FSS Performance', Activity], ['FSS Activity & Visits', ClipboardList], ['Activities', Activity],
   ['Team Chat', MessageCircle], ['Settings', Settings], ['User & Access Management', ShieldCheck]
 ];
 
@@ -87,8 +87,8 @@ export default function App() {
   async function loadProfile(userId) {
     const { data, error } = await supabase.from('profiles').select('full_name,email,role,active,avatar_url').eq('id', userId).maybeSingle();
     if (error) setNotice(error.message);
-    const hiddenForRepresentatives = ['Representatives','User & Access Management','Representative Activity & Visits','Excel Import','Monthly Report'];
-    const limitedAdminPages = ['Overview','Stores','Sales & Invoices','Monthly Report','Collections','Store Financial Summary','Quarterly Store Ranking','Representative Performance','Team Chat','Activities'];
+    const hiddenForRepresentatives = ['FSS Team','User & Access Management','FSS Activity & Visits','Excel Import','Monthly Report'];
+    const limitedAdminPages = ['Overview','Stores','Sales & Invoices','Monthly Report','Collections','Store Financial Summary','Quarterly Store Ranking','FSS Performance','Team Chat','Activities'];
     const allowedPages = navItems.filter(([label]) => data?.role === 'admin' || (data?.role === 'limited_admin' ? limitedAdminPages.includes(label) : !hiddenForRepresentatives.includes(label))).map(([label]) => label);
     try {
       const savedPage = window.localStorage.getItem('zane-crm:last-page:' + userId);
@@ -367,14 +367,14 @@ export default function App() {
 
   const isAdmin = profile.role === 'admin';
   const isLimitedAdmin = profile.role === 'limited_admin';
-  const limitedAdminPages = ['Overview','Stores','Sales & Invoices','Monthly Report','Collections','Store Financial Summary','Quarterly Store Ranking','Representative Performance','Team Chat','Activities'];
+  const limitedAdminPages = ['Overview','Stores','Sales & Invoices','Monthly Report','Collections','Store Financial Summary','Quarterly Store Ranking','FSS Performance','Team Chat','Activities'];
   return (
     <div className="app-shell">
       <aside className={mobileMenu ? 'sidebar open' : 'sidebar'}>
         <div className="brand sidebar-z-brand"><div className="sidebar-z-lockup"><div className="z-loading-logo sidebar-z-logo"><span>Z</span></div><div className="sidebar-z-copy"><div className="z-loading-brand sidebar-z-brand-text">ZANE C</div><div className="z-loading-subtitle sidebar-z-subtitle">MERCHANT ENTERPRISE</div></div></div><button className="close-menu" onClick={() => setMobileMenu(false)} aria-label="Close menu"><X size={20}/></button></div>
         <div className="workspace-label">WORKSPACE</div>
-        <nav>{navItems.filter(([label]) => isAdmin || (isLimitedAdmin ? limitedAdminPages.includes(label) : !['Representatives','User & Access Management','Representative Activity & Visits','Excel Import','Monthly Report'].includes(label))).map(([label, Icon]) => <button key={label} className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(label); setMobileMenu(false); }}><Icon size={18}/><span>{label}</span></button>)}</nav>
-        <div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{profile.full_name || profile.email}</strong><span>{isAdmin ? 'Administrator' : isLimitedAdmin ? 'Sector Admin' : 'Sales representative'}</span></div><button title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
+        <nav>{navItems.filter(([label]) => isAdmin || (isLimitedAdmin ? limitedAdminPages.includes(label) : !['FSS Team','User & Access Management','FSS Activity & Visits','Excel Import','Monthly Report'].includes(label))).map(([label, Icon]) => <button key={label} className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(label); setMobileMenu(false); }}><Icon size={18}/><span>{label}</span></button>)}</nav>
+        <div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{profile.full_name || profile.email}</strong><span>{isAdmin ? 'Administrator' : isLimitedAdmin ? 'Sector Admin' : 'Field Sales Supervisor (FSS)'}</span></div><button title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
       </aside>
       {mobileMenu && <button className="scrim" onClick={() => setMobileMenu(false)} aria-label="Close menu"/>}
       <main className="main-area">
@@ -397,7 +397,7 @@ export default function App() {
               <button type="button" className="notification-later" onClick={() => setShowNotificationPrompt(false)}>Not now</button>
             </div>
           </div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} refreshing={refreshingDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget} onNavigate={nextPage => { setPage(nextPage); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Monthly Report' && (isAdmin || isLimitedAdmin) ? <MonthlyReport isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin || isLimitedAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <div className="representative-activity-visits-workspace"><RepresentativeActivityReport setNotice={setNotice}/></div> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} isReadOnly={isLimitedAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' ? <AppSettings isAdmin={isAdmin} userId={session.user.id} darkMode={darkMode} setDarkMode={setDarkMode} enablePushNotifications={enablePushNotifications} pushBusy={pushBusy} setNotice={setNotice}/> : page === 'User & Access Management' && isAdmin ? <UserAccessManagement currentUserId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} refreshing={refreshingDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget} onNavigate={nextPage => { setPage(nextPage); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Monthly Report' && (isAdmin || isLimitedAdmin) ? <MonthlyReport isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'FSS Team' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'FSS Performance' ? (isAdmin || isLimitedAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'FSS Activity & Visits' && isAdmin ? <div className="representative-activity-visits-workspace"><RepresentativeActivityReport setNotice={setNotice}/></div> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} isReadOnly={isLimitedAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' ? <AppSettings isAdmin={isAdmin} userId={session.user.id} darkMode={darkMode} setDarkMode={setDarkMode} enablePushNotifications={enablePushNotifications} pushBusy={pushBusy} setNotice={setNotice}/> : page === 'User & Access Management' && isAdmin ? <UserAccessManagement currentUserId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -1757,7 +1757,7 @@ function RepresentativePerformance({ setNotice }) {
           <div className="rep-person-head">
             <div className="rep-person-identity">
               <div className="rep-person-avatar">{(rep.full_name || 'R').trim().slice(0,1).toUpperCase()}</div>
-              <div><h4>{rep.full_name || 'Unnamed representative'}</h4><p><span className={rep.active === false ? 'rep-status inactive' : 'rep-status'}>{rep.active === false ? 'Inactive' : 'Active'}</span></p></div>
+              <div><h4>{rep.full_name || 'Unnamed FSS'}</h4><p><span className={rep.active === false ? 'rep-status inactive' : 'rep-status'}>{rep.active === false ? 'Inactive' : 'Active'}</span></p></div>
             </div>
             <div className="rep-assigned-count"><strong>{rep.assigned.length}</strong><span>Assigned stores</span></div>
           </div>
@@ -1882,7 +1882,7 @@ function MyRepresentativePerformance({ userId, profile, setNotice }) {
       <div>
         <div className="rep-eyebrow">YOUR SALES RESULTS</div>
         <h2>My Representative Performance</h2>
-        <p>Welcome, {profile.full_name || 'Representative'}. Track results from the stores assigned to you.</p>
+        <p>Welcome, {profile.full_name || 'Field Sales Supervisor (FSS)'}. Track results from the stores assigned to you.</p>
       </div>
       <button className="rep-refresh" onClick={loadPerformance} disabled={busy}><Activity size={16}/>{busy ? 'Updating…' : 'Refresh data'}</button>
     </div>
@@ -1930,7 +1930,7 @@ function RepresentativesManager({ setNotice }) {
   const [selectedStore, setSelectedStore] = useState('');
   const [expandedRepId, setExpandedRepId] = useState('');
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ full_name: '', phone: '', address: '', position: 'Sales Representative', active: true });
+  const [form, setForm] = useState({ full_name: '', phone: '', address: '', position: 'Field Sales Supervisor (FSS)', active: true });
   const [busy, setBusy] = useState(false);
 
   async function loadData() {
@@ -1959,7 +1959,7 @@ function RepresentativesManager({ setNotice }) {
       full_name: rep.full_name || '',
       phone: rep.phone || '',
       address: rep.address || '',
-      position: rep.position || 'Sales Representative',
+      position: rep.position || 'Field Sales Supervisor (FSS)',
       active: rep.active !== false
     });
     setNotice('');
@@ -1973,13 +1973,13 @@ function RepresentativesManager({ setNotice }) {
       full_name: form.full_name.trim(),
       phone: form.phone.trim() || null,
       address: form.address.trim() || null,
-      position: form.position.trim() || 'Sales Representative',
+      position: form.position.trim() || 'Field Sales Supervisor (FSS)',
       active: form.active
     }).eq('id', editing);
     if (error) setNotice(error.message);
     else {
       setEditing(null);
-      setNotice('Representative profile updated.');
+      setNotice('FSS profile updated.');
       await loadData();
     }
     setBusy(false);
@@ -1988,7 +1988,7 @@ function RepresentativesManager({ setNotice }) {
   async function addAssignment(e) {
     e.preventDefault();
     if (!selectedRep || !selectedStore) {
-      setNotice('Select a representative and a store.');
+      setNotice('Select an FSS and a store.');
       return;
     }
     const existing = assignments.find(item =>
@@ -1997,7 +1997,7 @@ function RepresentativesManager({ setNotice }) {
       item.active !== false
     );
     if (existing) {
-      setNotice('This store is already assigned to that representative.');
+      setNotice('This store is already assigned to that FSS.');
       return;
     }
     setBusy(true);
@@ -2054,8 +2054,8 @@ function RepresentativesManager({ setNotice }) {
       <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email or phone…"/></div>
       {busy && reps.length === 0 ? <div className="empty-state">Loading representatives…</div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Representative</th><th>Phone</th><th>Position</th><th>Assigned stores</th><th>Status</th><th>Action</th></tr></thead><tbody>
         {filtered.map(rep => <Fragment key={rep.id}><tr className={editing === rep.id ? 'invoice-row-editing' : ''}>
-          <td><strong>{rep.full_name || 'Unnamed representative'}</strong><br/><small>{rep.email || '—'}</small></td>
-          <td>{rep.phone || '—'}</td><td>{rep.position || 'Sales Representative'}</td>
+          <td><strong>{rep.full_name || 'Unnamed FSS'}</strong><br/><small>{rep.email || '—'}</small></td>
+          <td>{rep.phone || '—'}</td><td>{rep.position || 'Field Sales Supervisor (FSS)'}</td>
           <td>
             <button type="button" className="assigned-count-toggle" onClick={() => setExpandedRepId(current => current === rep.id ? '' : rep.id)}>
               {repStoreCount(rep.id)} {repStoreCount(rep.id) === 1 ? 'store' : 'stores'} <ChevronDown size={14} className={expandedRepId === rep.id ? 'chevron-open' : ''}/>
@@ -2073,7 +2073,7 @@ function RepresentativesManager({ setNotice }) {
             setBusy(true);
             const { error } = await supabase.from('profiles').update({ active: rep.active === false }).eq('id', rep.id);
             if (error) setNotice(error.message);
-            else { setNotice(rep.active === false ? 'Representative activated.' : 'Representative deactivated.'); await loadData(); }
+            else { setNotice(rep.active === false ? 'FSS activated.' : 'FSS deactivated.'); await loadData(); }
             setBusy(false);
           }}>{rep.active === false ? 'Activate' : 'Deactivate'}</button><button onClick={() => setSelectedRep(rep.id)}>Manage stores</button></div></td>
         </tr>{editing === rep.id && <tr className="invoice-inline-edit-row"><td colSpan={6}><form className="invoice-inline-edit-form" onSubmit={saveProfile}><div className="panel-heading"><div><h3>Edit representative — {rep.full_name || 'Selected representative'}</h3><p>Update this team member directly beneath their record.</p></div><button type="button" className="icon-btn" onClick={() => setEditing(null)}><X size={18}/></button></div><div className="store-form-grid"><label>Full name *<input required value={form.full_name} onChange={e => setForm({...form,full_name:e.target.value})}/></label><label>Phone number<input value={form.phone} onChange={e => setForm({...form,phone:e.target.value})} placeholder="080…"/></label><label>Position<input value={form.position} onChange={e => setForm({...form,position:e.target.value})} placeholder="Sales Representative"/></label><label>Account status<select value={form.active ? 'active' : 'inactive'} onChange={e => setForm({...form,active:e.target.value === 'active'})}><option value="active">Active</option><option value="inactive">Inactive</option></select></label><label className="wide-field">Address<input value={form.address} onChange={e => setForm({...form,address:e.target.value})} placeholder="Residential address"/></label></div><div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setEditing(null)}>Cancel</button><button className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div></form></td></tr>}</Fragment>)}
@@ -2219,7 +2219,7 @@ function RepresentativeActivityReport({ setNotice }) {
         {filtered.map(rep => <section className="activity-rep-card" key={rep.id}>
           <div className="activity-rep-head">
             <div className="activity-rep-avatar">{(rep.full_name || 'R').trim().slice(0,1).toUpperCase()}</div>
-            <div className="activity-rep-name"><strong>{rep.full_name || 'Unnamed representative'}</strong><span>Active sales representative</span></div>
+            <div className="activity-rep-name"><strong>{rep.full_name || 'Unnamed FSS'}</strong><span>Active sales representative</span></div>
             <div className="activity-last-seen"><small>Latest recorded activity</small><strong>{rep.latest ? dateText(rep.latest.date) : 'No activity yet'}</strong></div>
           </div>
           <div className="activity-rep-metrics">
@@ -2570,7 +2570,7 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
     <div className="team-chat-members">
       <div className="team-chat-members-label">TEAM MEMBERS</div>
       <div className="team-chat-member-list">
-        {members.map(member => <div key={member.id} className="team-chat-member" title={member.role === 'admin' ? 'Administrator' : member.role === 'limited_admin' ? 'Sector Admin' : 'Sales representative'}>
+        {members.map(member => <div key={member.id} className="team-chat-member" title={member.role === 'admin' ? 'Administrator' : member.role === 'limited_admin' ? 'Sector Admin' : 'Field Sales Supervisor (FSS)'}>
           <span className="team-chat-avatar">{member.avatar_url ? <img src={member.avatar_url} alt=""/> : (member.full_name || 'U').slice(0,1).toUpperCase()}<i/></span>
           <span><strong>{member.id === userId ? 'You' : member.full_name || 'Team member'}</strong><small>{member.id === userId ? 'Your account' : member.role === 'admin' ? 'Administrator' : member.role === 'limited_admin' ? 'Sector Admin' : 'Team member'}</small></span>
         </div>)}
@@ -2604,7 +2604,7 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
         <button type="button" className="team-chat-attach" title="Attach image or file" onClick={() => fileInputRef.current?.click()} disabled={busy}><Plus size={21}/></button>
         <div className="team-chat-input-wrap">
           <textarea ref={messageInputRef} value={draft} onChange={event => updateDraft(event.target.value)} rows={1} placeholder="Message your team…" />
-          {suggestions.length > 0 && <div className="team-chat-mentions">{suggestions.map(member => <button key={member.id} type="button" onMouseDown={event => event.preventDefault()} onClick={() => insertMention(member)}><span className="team-chat-mention-avatar">{(member.full_name || 'T').slice(0,1).toUpperCase()}</span><span>{member.full_name || 'Team member'}<small>{member.role === 'admin' ? 'Admin' : 'Representative'}</small></span></button>)}</div>}
+          {suggestions.length > 0 && <div className="team-chat-mentions">{suggestions.map(member => <button key={member.id} type="button" onMouseDown={event => event.preventDefault()} onClick={() => insertMention(member)}><span className="team-chat-mention-avatar">{(member.full_name || 'T').slice(0,1).toUpperCase()}</span><span>{member.full_name || 'Team member'}<small>{member.role === 'admin' ? 'Admin' : 'Field Sales Supervisor (FSS)'}</small></span></button>)}</div>}
         </div>
         <button type="submit" className="team-chat-send" disabled={busy || (!draft.trim() && !file)} aria-label="Send message">{busy ? '…' : <MessageCircle size={20}/>}</button>
       </div>
@@ -3226,7 +3226,7 @@ function UserAccessManagement({ currentUserId, setNotice }) {
         {filteredUsers.map(user => <Fragment key={user.id}>
           <tr className={editingId === user.id ? 'invoice-row-editing' : ''}>
             <td><strong>{user.full_name || 'Unnamed user'}</strong><br/><small>{user.email || 'No email'}</small><small>{user.phone || ''}</small></td>
-            <td>{user.role === 'admin' ? 'Full Administrator' : user.role === 'limited_admin' ? 'Sector Admin' : 'Representative'}</td>
+            <td>{user.role === 'admin' ? 'Full Administrator' : user.role === 'limited_admin' ? 'Sector Admin' : 'Field Sales Supervisor (FSS)'}</td>
             <td>{user.position || '—'}</td>
             <td><span className={user.active === false ? 'status-inactive' : 'status-active'}>{user.active === false ? 'Inactive' : 'Active'}</span></td>
             <td>
