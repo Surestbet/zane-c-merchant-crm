@@ -762,7 +762,7 @@ function CollectionsManager({ isAdmin, isLimitedAdmin, setNotice }) {
     setBusy(true);
     const [paymentResult, storeResult, balanceResult] = await Promise.all([
       supabase.from('collections')
-        .select('id,receipt_group,invoice_id,amount,payment_date,reference,method,notes,created_by,profiles!collections_created_by_fkey(full_name),sales_invoices(store_id,invoice_number,achievement,stores(id,store_name)))'
+        .select('id,receipt_group,invoice_id,amount,payment_date,reference,method,notes,created_by,profiles!collections_created_by_fkey(full_name),sales_invoices(store_id,invoice_number,achievement,stores(id,store_name)))')
         .order('payment_date', { ascending: false }),
       supabase.from('stores').select('id,store_name').order('store_name'),
       supabase.from('invoice_financial_report').select('store_id,outstanding')
