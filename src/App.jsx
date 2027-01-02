@@ -374,7 +374,7 @@ export default function App() {
         <div className="brand sidebar-z-brand"><div className="sidebar-z-lockup"><div className="z-loading-logo sidebar-z-logo"><span>Z</span></div><div className="sidebar-z-copy"><div className="z-loading-brand sidebar-z-brand-text">ZANE C</div><div className="z-loading-subtitle sidebar-z-subtitle">MERCHANT ENTERPRISE</div></div></div><button className="close-menu" onClick={() => setMobileMenu(false)} aria-label="Close menu"><X size={20}/></button></div>
         <div className="workspace-label">WORKSPACE</div>
         <nav>{navItems.filter(([label]) => isAdmin || (isLimitedAdmin ? limitedAdminPages.includes(label) : !['Representatives','User & Access Management','Representative Activity & Visits','Excel Import','Monthly Report'].includes(label))).map(([label, Icon]) => <button key={label} className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(label); setMobileMenu(false); }}><Icon size={18}/><span>{label}</span></button>)}</nav>
-        <div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{profile.full_name || profile.email}</strong><span>{isAdmin ? 'Administrator' : isLimitedAdmin ? 'Limited Admin' : 'Sales representative'}</span></div><button title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
+        <div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{profile.full_name || profile.email}</strong><span>{isAdmin ? 'Administrator' : isLimitedAdmin ? 'Sector Admin' : 'Sales representative'}</span></div><button title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
       </aside>
       {mobileMenu && <button className="scrim" onClick={() => setMobileMenu(false)} aria-label="Close menu"/>}
       <main className="main-area">
@@ -2570,9 +2570,9 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
     <div className="team-chat-members">
       <div className="team-chat-members-label">TEAM MEMBERS</div>
       <div className="team-chat-member-list">
-        {members.map(member => <div key={member.id} className="team-chat-member" title={member.role === 'admin' ? 'Administrator' : member.role === 'limited_admin' ? 'Limited Admin' : 'Sales representative'}>
+        {members.map(member => <div key={member.id} className="team-chat-member" title={member.role === 'admin' ? 'Administrator' : member.role === 'limited_admin' ? 'Sector Admin' : 'Sales representative'}>
           <span className="team-chat-avatar">{member.avatar_url ? <img src={member.avatar_url} alt=""/> : (member.full_name || 'U').slice(0,1).toUpperCase()}<i/></span>
-          <span><strong>{member.id === userId ? 'You' : member.full_name || 'Team member'}</strong><small>{member.id === userId ? 'Your account' : member.role === 'admin' ? 'Administrator' : member.role === 'limited_admin' ? 'Limited Admin' : 'Team member'}</small></span>
+          <span><strong>{member.id === userId ? 'You' : member.full_name || 'Team member'}</strong><small>{member.id === userId ? 'Your account' : member.role === 'admin' ? 'Administrator' : member.role === 'limited_admin' ? 'Sector Admin' : 'Team member'}</small></span>
         </div>)}
       </div>
     </div>
@@ -3194,7 +3194,7 @@ function UserAccessManagement({ currentUserId, setNotice }) {
   );
   const activeCount = users.filter(user => user.active !== false).length;
   const adminCount = users.filter(user => user.role === 'admin' && user.active !== false).length;
-  const limitedAdminCount = users.filter(user => user.role === 'limited_admin' && user.active !== false).length;
+  const sectorAdminCount = users.filter(user => user.role === 'limited_admin' && user.active !== false).length;
 
   return <div className="business-settings">
     <div className="section-title">
@@ -3205,7 +3205,7 @@ function UserAccessManagement({ currentUserId, setNotice }) {
       <div className="user-access-stat-card"><span>Registered accounts</span><strong>{users.length}</strong><small>All CRM profiles</small></div>
       <div className="user-access-stat-card"><span>Active accounts</span><strong>{activeCount}</strong><small>Can sign in to the CRM</small></div>
       <div className="user-access-stat-card"><span>Active administrators</span><strong>{adminCount}</strong><small>Full administrative access</small></div>
-      <div className="user-access-stat-card"><span>Limited admins</span><strong>{limitedAdminCount}</strong><small>Restricted access</small></div>
+      <div className="user-access-stat-card"><span>Sector admins</span><strong>{sectorAdminCount}</strong><small>Restricted access</small></div>
     </div>
     <div className="panel">
       <div className="panel-heading"><div><h2>Registered users</h2><p>Administrators and sales representatives</p></div><div className="row-actions"><button type="button" className="primary-small" onClick={() => { setShowCreateForm(value => !value); setEditingId(''); }}><Plus size={15}/>{showCreateForm ? 'Close form' : 'Create user'}</button><button className="secondary-btn" type="button" onClick={loadUsers} disabled={busy}><Activity size={16}/>{busy ? 'Refreshing…' : 'Refresh'}</button></div></div>
@@ -3216,7 +3216,7 @@ function UserAccessManagement({ currentUserId, setNotice }) {
           <label>Email address *<input required type="email" value={newUser.email} onChange={event => setNewUser({...newUser,email:event.target.value})} placeholder="name@example.com"/></label>
           <label>Phone number<input value={newUser.phone} onChange={event => setNewUser({...newUser,phone:event.target.value})}/></label>
           <label>Position<input value={newUser.position} onChange={event => setNewUser({...newUser,position:event.target.value})} placeholder="Sales Representative / Manager"/></label>
-          <label>Role<select value={newUser.role} onChange={event => setNewUser({...newUser,role:event.target.value})}><option value="representative">Representative</option><option value="limited_admin">Limited Admin</option><option value="admin">Full Administrator</option></select></label>
+          <label>Role<select value={newUser.role} onChange={event => setNewUser({...newUser,role:event.target.value})}><option value="representative">Representative</option><option value="limited_admin">Sector Admin</option><option value="admin">Full Administrator</option></select></label>
           <label className="wide-field">Address<input value={newUser.address} onChange={event => setNewUser({...newUser,address:event.target.value})}/></label>
         </div>
         <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setShowCreateForm(false)} disabled={creatingUser}>Cancel</button><button type="submit" className="primary-small" disabled={creatingUser}>{creatingUser ? 'Sending invitation…' : 'Create user & send invitation'}</button></div>
@@ -3226,7 +3226,7 @@ function UserAccessManagement({ currentUserId, setNotice }) {
         {filteredUsers.map(user => <Fragment key={user.id}>
           <tr className={editingId === user.id ? 'invoice-row-editing' : ''}>
             <td><strong>{user.full_name || 'Unnamed user'}</strong><br/><small>{user.email || 'No email'}</small><small>{user.phone || ''}</small></td>
-            <td>{user.role === 'admin' ? 'Full Administrator' : user.role === 'limited_admin' ? 'Limited Admin' : 'Representative'}</td>
+            <td>{user.role === 'admin' ? 'Full Administrator' : user.role === 'limited_admin' ? 'Sector Admin' : 'Representative'}</td>
             <td>{user.position || '—'}</td>
             <td><span className={user.active === false ? 'status-inactive' : 'status-active'}>{user.active === false ? 'Inactive' : 'Active'}</span></td>
             <td>
@@ -3250,7 +3250,7 @@ function UserAccessManagement({ currentUserId, setNotice }) {
               <label>Full name *<input required value={form.full_name} onChange={event => setForm({...form,full_name:event.target.value})}/></label>
               <label>Phone number<input value={form.phone} onChange={event => setForm({...form,phone:event.target.value})}/></label>
               <label>Position<input value={form.position} onChange={event => setForm({...form,position:event.target.value})} placeholder="Sales Representative / Manager"/></label>
-              <label>Role<select value={form.role} disabled={user.id === currentUserId} onChange={event => setForm({...form,role:event.target.value})}><option value="representative">Representative</option><option value="limited_admin">Limited Admin</option><option value="admin">Full Administrator</option></select></label>
+              <label>Role<select value={form.role} disabled={user.id === currentUserId} onChange={event => setForm({...form,role:event.target.value})}><option value="representative">Representative</option><option value="limited_admin">Sector Admin</option><option value="admin">Full Administrator</option></select></label>
               <label>Account status<select value={form.active ? 'active' : 'inactive'} disabled={user.id === currentUserId} onChange={event => setForm({...form,active:event.target.value === 'active'})}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
               <label className="wide-field">Address<input value={form.address} onChange={event => setForm({...form,address:event.target.value})}/></label>
             </div>
