@@ -944,3 +944,44 @@
     gap:7px !important;
   }
 }
+
+
+/* Keep Sales & Invoices heading and actions closely grouped, like the other report pages. */
+.app-shell .sales-invoices-workspace > .section-title {
+  align-items:center !important;
+  gap:8px 14px !important;
+  margin-bottom:10px !important;
+  padding-bottom:0 !important;
+}
+.app-shell .sales-invoices-workspace > .section-title > div:first-child {
+  flex:1 1 260px !important;
+  margin:0 !important;
+}
+.app-shell .sales-invoices-workspace > .section-title .store-actions {
+  display:flex !important;
+  flex-wrap:wrap !important;
+  align-items:center !important;
+  justify-content:flex-end !important;
+  gap:7px !important;
+  margin:0 !important;
+  padding:0 !important;
+}
+.app-shell .sales-invoices-workspace > .panel:first-of-type {
+  margin-top:0 !important;
+}
+@media (max-width:760px) {
+  .app-shell .sales-invoices-workspace > .section-title {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    gap:7px !important;
+    margin-bottom:9px !important;
+  }
+  .app-shell .sales-invoices-workspace > .section-title > div:first-child {
+    flex:0 0 auto !important;
+  }
+  .app-shell .sales-invoices-workspace > .section-title .store-actions {
+    justify-content:flex-start !important;
+    gap:7px !important;
+  }
+}
