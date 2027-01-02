@@ -707,7 +707,7 @@ function InvoicesManager({ isAdmin, setNotice }) {
     r.invoice_number, r.stores?.store_name, r.supplied_date, r.report_period, r.is_opening_balance ? 'opening balance brought forward' : 'new sale'
   ].some(v => String(v || '').toLowerCase().includes(search.toLowerCase())));
 
-  return <div className="stores-workspace">
+  return <div className="stores-workspace sales-invoices-workspace">
     <div className="section-title">
       <div><h2>Sales invoices</h2><p>{isAdmin ? 'Record and maintain official supplies to each store.' : 'View invoices for stores assigned to you.'}</p></div>
       <div className="store-actions"><button className="secondary-btn" onClick={loadInvoices}>Refresh</button>{isAdmin && <button className="primary-small" onClick={newInvoice}><Plus size={15}/> Add invoice</button>}</div>
