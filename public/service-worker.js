@@ -8,7 +8,10 @@ self.addEventListener('push', event => {
     badge: '/icon.svg?v=1.2.2',
     data: { url: data.url || '/' }
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(title, options),
+    self.registration.setAppBadge ? self.registration.setAppBadge(Number(data.badgeCount || 1)).catch(() => {}) : Promise.resolve()
+  ]));
 });
 self.addEventListener('notificationclick', event => {
   event.notification.close();
