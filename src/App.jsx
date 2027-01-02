@@ -1581,7 +1581,7 @@ function StoreFinancialSummary({ setNotice }) {
       </div>
     </div>
     <div className="store-year-summary">
-      <div><span>Company sales achieved in {selectedYear}</span><strong>{money(annualSales)}</strong><small>All stores · invoice supply value</small></div>
+      <div className="store-year-total-card"><span>Company sales achieved in {selectedYear}</span><strong>{money(annualSales)}</strong><small>All stores · invoice supply value</small></div>
       <div><span>Stores with purchases</span><strong>{yearInvoices.reduce((set, invoice) => set.add(invoice.store_id), new Set()).size}</strong><small>During {selectedYear}</small></div>
       <div><span>Invoices supplied</span><strong>{yearInvoices.length}</strong><small>During {selectedYear}</small></div>
     </div>
