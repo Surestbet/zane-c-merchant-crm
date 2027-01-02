@@ -2,7 +2,7 @@ name: Build ZANE C CRM Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, cloudflare-hosting]
     paths:
       - "android-app/**"
       - ".github/workflows/build-android-apk.yml"
