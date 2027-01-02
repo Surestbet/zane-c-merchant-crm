@@ -519,3 +519,52 @@
   .statement-workspace .panel,
   .quarterly-ranking-workspace .panel { padding:13px; }
 }
+
+
+/* Overview dashboard: restore the original block/card presentation on phones */
+.overview-page .stats-grid,
+.stats-grid {
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:14px !important;
+}
+.stats-grid .stat-card {
+  display:block !important;
+  min-width:0;
+  padding:17px;
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:var(--panel);
+  box-shadow:var(--shadow);
+}
+.monthly-target-metrics {
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:12px !important;
+  margin-top:16px;
+}
+.monthly-target-metrics > div {
+  min-width:0;
+  padding:12px;
+  border:1px solid var(--border);
+  border-radius:11px;
+  background:var(--panel);
+}
+.monthly-target-metrics span,
+.monthly-target-metrics strong { display:block; overflow-wrap:anywhere; }
+@media(max-width:1100px) {
+  .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+}
+@media(max-width:760px) {
+  .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:10px !important; }
+  .stats-grid .stat-card { display:block !important; padding:13px; }
+  .monthly-target-metrics { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .monthly-target-heading { flex-direction:column; align-items:stretch; }
+}
+@media(max-width:390px) {
+  .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .stats-grid .stat-card { display:block !important; }
+  .stats-grid .stat-card strong { grid-column:auto; }
+  .stats-grid .stat-card small { grid-column:auto; }
+  .stats-grid .stat-icon { grid-column:auto; grid-row:auto; }
+}
