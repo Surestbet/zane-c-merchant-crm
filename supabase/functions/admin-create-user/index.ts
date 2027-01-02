@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-      redirectTo: "https://surestbet.github.io/zane-c-merchant-crm/",
+      redirectTo: "https://zane-c-merchant-crm.pages.dev/",
       data: { full_name: fullName, phone },
     });
     if (inviteError) {
