@@ -1961,3 +1961,82 @@
     grid-column:1 !important;
   }
 }
+
+
+
+/* Inactive Stores — purchase inactivity monitoring and follow-up actions. */
+.app-shell .inactive-stores-workspace > .section-title {
+  align-items:center;
+  justify-content:space-between;
+  gap:10px 14px;
+  margin:8px 0 14px;
+}
+.app-shell .inactive-stores-workspace > .section-title > div:first-child { min-width:0; flex:1 1 auto; }
+.app-shell .inactive-stores-workspace > .section-title > button { flex:0 0 auto; white-space:nowrap; }
+.app-shell .inactive-store-summary {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px;
+  margin:0 0 16px;
+}
+.app-shell .inactive-store-summary > div {
+  min-width:0;
+  padding:16px;
+  border:1px solid var(--border,#e6eaf0);
+  border-radius:16px;
+  background:var(--panel,#fff);
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+}
+.app-shell .inactive-store-summary span { color:var(--muted,#667085); font-size:12px; font-weight:700; }
+.app-shell .inactive-store-summary strong { font-size:27px; line-height:1.15; font-weight:900; font-variant-numeric:tabular-nums; }
+.app-shell .inactive-store-summary small { color:var(--muted,#667085); font-size:11px; line-height:1.45; }
+.app-shell .inactive-store-toolbar { margin:0 0 14px; }
+.app-shell .inactive-store-toolbar .store-search { width:100%; max-width:520px; }
+.app-shell .inactive-store-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.app-shell .inactive-store-card {
+  min-width:0;
+  padding:16px;
+  border:1px solid var(--border,#e6eaf0);
+  border-radius:16px;
+  background:var(--panel,#fff);
+  display:flex;
+  flex-direction:column;
+  gap:13px;
+}
+.app-shell .inactive-store-card-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.app-shell .inactive-store-card-heading > div { min-width:0; }
+.app-shell .inactive-store-card-heading h3 { margin:0; font-size:15px; line-height:1.35; font-weight:850; overflow-wrap:anywhere; }
+.app-shell .inactive-store-card-heading p { margin:4px 0 0; color:var(--muted,#667085); font-size:11px; }
+.app-shell .inactive-days-badge {
+  flex:0 0 auto;
+  padding:6px 9px;
+  border-radius:999px;
+  background:#fff1ed;
+  color:#b54708;
+  font-size:10px;
+  font-weight:850;
+  white-space:nowrap;
+}
+.app-shell .inactive-store-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px 14px; }
+.app-shell .inactive-store-details > div { min-width:0; display:flex; flex-direction:column; gap:4px; }
+.app-shell .inactive-store-details small { color:var(--muted,#667085); font-size:10px; font-weight:700; }
+.app-shell .inactive-store-details strong { font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
+.app-shell .inactive-store-details .inactive-followup-pending { color:#b54708; }
+.app-shell .inactive-store-details .inactive-followup-complete { color:#067647; }
+.app-shell .inactive-store-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:11px; border-top:1px solid var(--border,#e6eaf0); }
+.app-shell .inactive-store-actions .primary-small,
+.app-shell .inactive-store-actions .followup-whatsapp,
+.app-shell .inactive-store-actions .followup-call { min-height:35px; }
+.app-shell .inactive-followup-note { display:inline-flex; align-items:center; gap:6px; color:#067647; font-size:11px; font-weight:750; }
+@media(max-width:760px) {
+  .app-shell .inactive-stores-workspace > .section-title { flex-direction:row; align-items:center; gap:8px; margin:6px 0 11px; }
+  .app-shell .inactive-stores-workspace > .section-title h2 { font-size:17px; }
+  .app-shell .inactive-store-summary { grid-template-columns:1fr 1fr; gap:9px; }
+  .app-shell .inactive-store-summary > div { padding:13px; }
+  .app-shell .inactive-store-summary > div:first-child { grid-column:1 / -1; }
+  .app-shell .inactive-store-summary strong { font-size:23px; }
+  .app-shell .inactive-store-cards { grid-template-columns:1fr; gap:10px; }
+  .app-shell .inactive-store-card { padding:14px; }
+}
