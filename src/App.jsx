@@ -1412,7 +1412,7 @@ function MonthlyReport({ setNotice }) {
     XLSX.writeFile(book, 'Zane-C-Merchant-Monthly-Report-' + selected.month_start.slice(0, 7) + '.xlsx');
   }
 
-  return <div className="stores-workspace">
+  return <div className="stores-workspace monthly-report-workspace">
     <div className="section-title">
       <div><h2>Monthly Report</h2><p>Management record of monthly sales, collections and month-end account balances.</p></div>
       <div className="store-financial-actions">
