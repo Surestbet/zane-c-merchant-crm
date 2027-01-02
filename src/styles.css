@@ -1067,3 +1067,41 @@
     gap:7px !important;
   }
 }
+
+
+/* Keep Sales Representative Directory heading and refresh action closely grouped. */
+.app-shell .sales-representative-directory-workspace > .section-title {
+  align-items:center !important;
+  gap:8px 14px !important;
+  margin-bottom:10px !important;
+  padding-bottom:0 !important;
+}
+.app-shell .sales-representative-directory-workspace > .section-title > div:first-child {
+  flex:1 1 260px !important;
+  margin:0 !important;
+}
+.app-shell .sales-representative-directory-workspace > .section-title > button {
+  margin:0 !important;
+}
+.app-shell .sales-representative-directory-workspace > .info-note:first-of-type,
+.app-shell .sales-representative-directory-workspace > .panel:first-of-type {
+  margin-top:0 !important;
+}
+.app-shell .sales-representative-directory-workspace > .panel {
+  margin-top:12px !important;
+}
+@media (max-width:760px) {
+  .app-shell .sales-representative-directory-workspace > .section-title {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    gap:7px !important;
+    margin-bottom:9px !important;
+  }
+  .app-shell .sales-representative-directory-workspace > .section-title > div:first-child {
+    flex:0 0 auto !important;
+  }
+  .app-shell .sales-representative-directory-workspace > .section-title > button {
+    align-self:flex-start !important;
+  }
+}
