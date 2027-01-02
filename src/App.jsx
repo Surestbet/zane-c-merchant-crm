@@ -547,7 +547,7 @@ function StoresManager({ isAdmin, setNotice }) {
   const filtered = stores.filter(s => [s.store_name,s.contact_person,s.phone,s.city,s.lga]
     .some(v => String(v || '').toLowerCase().includes(search.toLowerCase())));
 
-  return <div className="stores-workspace">
+  return <div className="stores-workspace store-directory-workspace">
     <div className="section-title">
       <div><h2>Store directory</h2><p>{isAdmin ? 'Add and maintain your supermarket and KAM store records.' : 'Register new stores and manage the stores assigned to your sales account.'}</p></div>
       <div className="store-actions"><button className="secondary-btn" onClick={loadStores}>Refresh</button><button className="primary-small" onClick={startNew}><Plus size={15}/> Add store</button></div>
