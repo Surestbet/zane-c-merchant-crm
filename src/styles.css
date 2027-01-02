@@ -139,3 +139,383 @@
  .collection-balance-card{grid-template-columns:1fr}
  .followup-card-meta{align-items:flex-start;flex-direction:column}
 }
+
+
+/* Restored overview-style spacing and text containment for financial and team pages */
+.stores-workspace,
+.quarterly-ranking-workspace,
+.statement-workspace,
+.rep-dashboard,
+.activity-report {
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.stores-workspace *,
+.quarterly-ranking-workspace *,
+.statement-workspace *,
+.rep-dashboard *,
+.activity-report * {
+  box-sizing:border-box;
+}
+.stores-workspace > .section-title,
+.quarterly-ranking-workspace > .section-title,
+.statement-workspace > .section-title,
+.rep-dashboard > .rep-dashboard-head,
+.activity-report > .activity-report-hero {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:16px;
+  min-width:0;
+  width:100%;
+}
+.stores-workspace > .section-title > div:first-child,
+.quarterly-ranking-workspace > .section-title > div:first-child,
+.statement-workspace > .section-title > div:first-child,
+.rep-dashboard-head > div:first-child,
+.activity-report-hero > div:first-child {
+  flex:1 1 300px;
+  min-width:0;
+  max-width:100%;
+}
+.stores-workspace .section-title h2,
+.quarterly-ranking-workspace .section-title h2,
+.statement-workspace .section-title h2,
+.rep-dashboard-head h2,
+.activity-report-hero h2,
+.stores-workspace .panel-heading h2,
+.quarterly-ranking-workspace .panel-heading h2,
+.statement-workspace .panel-heading h2 {
+  max-width:100%;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+.stores-workspace .section-title p,
+.quarterly-ranking-workspace .section-title p,
+.statement-workspace .section-title p,
+.rep-dashboard-head p,
+.activity-report-hero p,
+.stores-workspace .panel-heading p,
+.quarterly-ranking-workspace .panel-heading p,
+.statement-workspace .panel-heading p {
+  max-width:100%;
+  line-height:1.55;
+  overflow-wrap:anywhere;
+}
+.stores-workspace .store-financial-actions,
+.quarterly-ranking-workspace .store-financial-actions,
+.statement-workspace .store-financial-actions {
+  flex:0 1 auto;
+  min-width:0;
+  max-width:100%;
+  align-items:flex-end;
+  justify-content:flex-end;
+}
+.stores-workspace .store-financial-actions label,
+.quarterly-ranking-workspace .store-financial-actions label {
+  min-width:130px;
+  max-width:100%;
+}
+.stores-workspace .store-financial-actions select,
+.quarterly-ranking-workspace .store-financial-actions select {
+  width:100%;
+  min-width:0;
+}
+.store-year-summary {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px;
+  width:100%;
+}
+.store-year-summary > div,
+.quarterly-ranking-period > div,
+.statement-summary-grid > div,
+.rep-overview-strip > div,
+.activity-report-kpis > div,
+.rep-kpi-grid > article {
+  min-width:0;
+  max-width:100%;
+}
+.store-year-summary > div span,
+.store-year-summary > div small,
+.quarterly-ranking-period span,
+.quarterly-ranking-period small,
+.statement-summary-grid span,
+.rep-overview-strip small,
+.activity-report-kpis small,
+.rep-kpi small {
+  display:block;
+  max-width:100%;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.store-year-summary > div strong,
+.quarterly-ranking-period strong,
+.statement-summary-grid strong,
+.rep-overview-strip strong,
+.activity-report-kpis strong,
+.rep-kpi strong {
+  display:block;
+  max-width:100%;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+.store-month-grid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;
+  width:100%;
+}
+.store-month-grid > div {
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  min-width:0;
+  padding:12px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface);
+}
+.store-month-grid > div span,
+.store-month-grid > div strong {
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+.quarterly-ranking-period {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  width:100%;
+}
+.quarterly-ranking-method {
+  width:100%;
+  min-width:0;
+  line-height:1.6;
+  overflow-wrap:anywhere;
+}
+.quarterly-ranking-method p { margin:8px 0 0; }
+.quarterly-ranking-workspace > .panel,
+.statement-workspace > .panel,
+.stores-workspace > .panel {
+  width:100%;
+  min-width:0;
+  max-width:100%;
+}
+.statement-filter-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px;
+  width:100%;
+}
+.statement-filter-grid label {
+  min-width:0;
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+.statement-filter-grid input,
+.statement-filter-grid select {
+  width:100%;
+  min-width:0;
+  max-width:100%;
+}
+.statement-store-heading {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:16px;
+  min-width:0;
+}
+.statement-store-heading > div { min-width:0; max-width:100%; }
+.statement-store-heading h2,
+.statement-store-heading p,
+.statement-period-label strong {
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+.statement-period-label {
+  flex:0 1 240px;
+  min-width:0;
+  line-height:1.5;
+}
+.statement-summary-grid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  width:100%;
+}
+.rep-dashboard { display:flex; flex-direction:column; gap:16px; }
+.rep-dashboard-head { flex-wrap:wrap; }
+.rep-period-filter {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  min-width:0;
+  flex-wrap:wrap;
+}
+.rep-date-range { min-width:0; max-width:100%; }
+.rep-date-range label { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.rep-date-range input { width:100%; min-width:0; }
+.rep-kpi-grid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  width:100%;
+}
+.rep-kpi {
+  min-width:0;
+  max-width:100%;
+  padding:15px;
+  overflow:hidden;
+}
+.rep-kpi-top { min-width:0; align-items:flex-start; }
+.rep-kpi-top > span:first-child { min-width:0; overflow-wrap:anywhere; }
+.rep-kpi strong { font-size:clamp(16px,2vw,22px); }
+.rep-overview-strip {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;
+  width:100%;
+}
+.rep-team-panel { width:100%; min-width:0; max-width:100%; }
+.rep-team-heading {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  min-width:0;
+}
+.rep-team-heading > div { flex:1 1 240px; min-width:0; }
+.rep-team-heading h3,
+.rep-team-heading p { max-width:100%; overflow-wrap:anywhere; }
+.rep-team-list { width:100%; min-width:0; }
+.rep-person-card { width:100%; min-width:0; overflow:hidden; }
+.rep-person-head { min-width:0; flex-wrap:wrap; }
+.rep-person-identity { flex:1 1 230px; min-width:0; flex-direction:row; align-items:center; }
+.rep-person-identity > div:last-child { min-width:0; }
+.rep-person-identity h4,
+.rep-person-identity p { max-width:100%; overflow-wrap:anywhere; }
+.rep-person-kpis {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;
+  width:100%;
+}
+.rep-person-kpis > div { min-width:0; }
+.rep-person-kpis small,
+.rep-person-kpis strong { display:block; max-width:100%; overflow-wrap:anywhere; line-height:1.4; }
+.rep-achievement { width:100%; min-width:0; }
+.rep-achievement > div:first-child {
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:10px;
+  min-width:0;
+  flex-wrap:wrap;
+}
+.rep-achievement > div:first-child span,
+.rep-achievement > div:first-child strong { min-width:0; overflow-wrap:anywhere; }
+.rep-progress-track { overflow:hidden; }
+.activity-report { display:flex; flex-direction:column; gap:15px; }
+.activity-report-hero { flex-wrap:wrap; }
+.activity-report-hero > div:first-child { flex:1 1 280px; }
+.activity-report-hero button { flex:0 0 auto; max-width:100%; }
+.activity-report-kpis {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px;
+  width:100%;
+}
+.activity-report-kpis > div {
+  padding:14px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--panel);
+}
+.activity-report-kpis strong { font-size:clamp(18px,2vw,24px); }
+.activity-report-panel { width:100%; min-width:0; overflow:hidden; }
+.activity-report-panel .panel-heading { align-items:flex-start; gap:12px; flex-wrap:wrap; }
+.activity-report-panel .panel-heading > div { flex:1 1 260px; min-width:0; }
+.activity-report-search { width:100%; max-width:100%; min-width:0; }
+.activity-report-list { width:100%; min-width:0; }
+.activity-rep-card { width:100%; min-width:0; overflow:hidden; }
+.activity-rep-head { display:flex; align-items:center; gap:11px; min-width:0; flex-wrap:wrap; }
+.activity-rep-name { flex:1 1 180px; min-width:0; }
+.activity-rep-name strong,
+.activity-rep-name span { max-width:100%; overflow-wrap:anywhere; }
+.activity-last-seen { flex:0 1 190px; min-width:0; overflow-wrap:anywhere; }
+.activity-rep-metrics {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px;
+  width:100%;
+}
+.activity-rep-metrics > div {
+  min-width:0;
+  padding:10px;
+  border-radius:9px;
+  background:var(--surface);
+}
+.activity-rep-metrics small,
+.activity-rep-metrics strong { display:block; max-width:100%; line-height:1.4; overflow-wrap:anywhere; }
+.activity-detail-section { min-width:0; overflow:hidden; }
+.activity-record-list { min-width:0; }
+.activity-record-list > * { min-width:0; overflow-wrap:anywhere; }
+@media(max-width:1000px) {
+  .rep-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .rep-person-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .statement-summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .quarterly-ranking-period { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:760px) {
+  .stores-workspace > .section-title,
+  .quarterly-ranking-workspace > .section-title,
+  .statement-workspace > .section-title,
+  .rep-dashboard > .rep-dashboard-head,
+  .activity-report > .activity-report-hero {
+    flex-direction:column;
+    align-items:stretch;
+    gap:10px;
+  }
+  .stores-workspace .store-financial-actions,
+  .quarterly-ranking-workspace .store-financial-actions,
+  .statement-workspace .store-financial-actions {
+    width:100%;
+    justify-content:flex-start;
+    align-items:stretch;
+  }
+  .stores-workspace .store-financial-actions label,
+  .quarterly-ranking-workspace .store-financial-actions label { flex:1 1 130px; }
+  .store-year-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .store-month-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .statement-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .statement-store-heading { flex-direction:column; }
+  .statement-period-label { flex-basis:auto; }
+  .rep-overview-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .activity-report-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .activity-rep-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .rep-team-heading { align-items:flex-start; }
+}
+@media(max-width:420px) {
+  .store-year-summary,
+  .store-month-grid,
+  .quarterly-ranking-period,
+  .statement-summary-grid,
+  .statement-filter-grid,
+  .rep-kpi-grid,
+  .rep-overview-strip,
+  .rep-person-kpis,
+  .activity-report-kpis,
+  .activity-rep-metrics { grid-template-columns:1fr; }
+  .rep-person-head,
+  .activity-rep-head { align-items:flex-start; }
+  .rep-assigned-count { min-width:70px; }
+  .stores-workspace .panel,
+  .statement-workspace .panel,
+  .quarterly-ranking-workspace .panel { padding:13px; }
+}
