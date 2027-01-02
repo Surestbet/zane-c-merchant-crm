@@ -1105,3 +1105,199 @@
     align-self:flex-start !important;
   }
 }
+
+
+/* Representative Activity & Visits — compact header and dashboard block cards. */
+.app-shell .representative-activity-visits-workspace .activity-report {
+  gap:12px !important;
+  width:100%;
+  min-width:0;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-hero {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:8px 14px !important;
+  margin:0 0 2px !important;
+  padding:0 !important;
+  border:0 !important;
+  background:transparent !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-hero > div:first-child {
+  flex:1 1 280px !important;
+  min-width:0;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-hero h2 {
+  margin:0 0 3px !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-hero p {
+  margin:0 !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-hero button {
+  margin:0 !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-kpis {
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:12px !important;
+  margin:0 !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-kpis > div {
+  display:flex !important;
+  flex-direction:column !important;
+  justify-content:space-between !important;
+  gap:8px !important;
+  min-width:0 !important;
+  min-height:88px !important;
+  padding:15px !important;
+  border:1px solid var(--border) !important;
+  border-radius:14px !important;
+  background:var(--panel) !important;
+  box-shadow:var(--shadow) !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-kpis small {
+  display:block;
+  font-size:11px !important;
+  line-height:1.4 !important;
+  font-weight:700;
+  color:var(--muted);
+}
+.app-shell .representative-activity-visits-workspace .activity-report-kpis strong {
+  display:block;
+  margin:0 !important;
+  font-size:clamp(20px,2vw,26px) !important;
+  line-height:1.15 !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-panel {
+  margin:0 !important;
+  padding:17px !important;
+  border-radius:14px !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-panel .panel-heading {
+  align-items:center !important;
+  gap:8px 14px !important;
+  margin-bottom:10px !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-panel .panel-heading p {
+  margin:3px 0 0 !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-search {
+  margin:0 0 12px !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-list {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  align-items:start !important;
+  gap:12px !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-rep-card {
+  display:flex !important;
+  flex-direction:column !important;
+  gap:12px !important;
+  min-width:0 !important;
+  padding:14px !important;
+  border:1px solid var(--border) !important;
+  border-radius:14px !important;
+  background:var(--panel) !important;
+  box-shadow:var(--shadow) !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-rep-head {
+  display:grid !important;
+  grid-template-columns:38px minmax(0,1fr) !important;
+  align-items:center !important;
+  gap:5px 10px !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-rep-name {
+  min-width:0 !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-last-seen {
+  grid-column:1 / -1 !important;
+  min-width:0 !important;
+  padding:8px 10px !important;
+  border-radius:9px !important;
+  background:var(--surface) !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-last-seen small,
+.app-shell .representative-activity-visits-workspace .activity-last-seen strong {
+  display:block;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+}
+.app-shell .representative-activity-visits-workspace .activity-rep-metrics {
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:8px !important;
+  margin:0 !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-rep-metrics > div {
+  display:flex !important;
+  flex-direction:column !important;
+  justify-content:space-between !important;
+  gap:5px !important;
+  min-width:0 !important;
+  min-height:62px !important;
+  padding:9px !important;
+  border:1px solid var(--border) !important;
+  border-radius:10px !important;
+  background:var(--surface) !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-rep-metrics small {
+  font-size:10px !important;
+  line-height:1.35 !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-rep-metrics strong {
+  font-size:17px !important;
+  line-height:1.2 !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-rep-details {
+  min-width:0 !important;
+  padding-top:10px;
+  border-top:1px solid var(--border);
+}
+.app-shell .representative-activity-visits-workspace .activity-rep-details summary {
+  cursor:pointer;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+@media(max-width:900px) {
+  .app-shell .representative-activity-visits-workspace .activity-report-kpis {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+  .app-shell .representative-activity-visits-workspace .activity-report-list {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+}
+@media(max-width:760px) {
+  .app-shell .representative-activity-visits-workspace .activity-report-hero {
+    flex-direction:column !important;
+    align-items:stretch !important;
+    gap:7px !important;
+  }
+  .app-shell .representative-activity-visits-workspace .activity-report-hero button {
+    align-self:flex-start !important;
+  }
+  .app-shell .representative-activity-visits-workspace .activity-report-panel {
+    padding:13px !important;
+  }
+  .app-shell .representative-activity-visits-workspace .activity-report-panel .panel-heading {
+    align-items:flex-start !important;
+  }
+}
+@media(max-width:420px) {
+  .app-shell .representative-activity-visits-workspace .activity-report-kpis {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:8px !important;
+  }
+  .app-shell .representative-activity-visits-workspace .activity-report-kpis > div {
+    min-height:78px !important;
+    padding:11px !important;
+  }
+  .app-shell .representative-activity-visits-workspace .activity-report-list {
+    grid-template-columns:1fr !important;
+    gap:10px !important;
+  }
+  .app-shell .representative-activity-visits-workspace .activity-rep-metrics {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:7px !important;
+  }
+}
