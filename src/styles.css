@@ -1301,3 +1301,25 @@
     gap:7px !important;
   }
 }
+
+
+/* Reduce the excessive gap between the activity description and refresh button. */
+.app-shell .representative-activity-visits-workspace .activity-report-hero {
+  justify-content:flex-start !important;
+  align-items:center !important;
+  column-gap:12px !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-hero > div:first-child {
+  flex:0 1 auto !important;
+  max-width:fit-content !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-report-hero button {
+  flex:0 0 auto !important;
+  margin-left:0 !important;
+}
+@media(max-width:760px) {
+  .app-shell .representative-activity-visits-workspace .activity-report-hero {
+    align-items:flex-start !important;
+    gap:3px !important;
+  }
+}
