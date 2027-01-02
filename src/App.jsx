@@ -2470,18 +2470,12 @@ function TeamChat({ userId, profile, setNotice }) {
 
   async function loadChat() {
     const [messageResult, memberResult] = await Promise.all([
-      supabase.from('team_messages')
-        .select('id,sender_id,message,created_at,attachment_path,attachment_name,attachment_type,reply_to_message_id')
-        .order('created_at', { ascending: true }).limit(300),
-      supabase.from('team_chat_members')
-        .select('id,full_name,avatar_url,role').order('full_name', { ascending: true })
+      supabase.from('team_messages').select('id,sender_id,message,created_at,attachment_path,attachment_name,attachment_type,reply_to_message_id').order('created_at', { ascending: true }).limit(300),
+      supabase.from('team_chat_members').select('id,full_name,avatar_url,role').order('full_name', { ascending: true })
     ]);
     const errors = [messageResult.error, memberResult.error].filter(Boolean);
     if (errors.length) setNotice(errors.map(error => error.message).join(' · '));
-    else {
-      setMessages(messageResult.data || []);
-      setMembers(memberResult.data || []);
-    }
+    else { setMessages(messageResult.data || []); setMembers(memberResult.data || []); }
     setLoadingChat(false);
   }
 
@@ -2493,15 +2487,12 @@ function TeamChat({ userId, profile, setNotice }) {
     return () => { supabase.removeChannel(channel); };
   }, []);
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length]);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages.length]);
 
   function updateDraft(value) {
     setDraft(value);
     const cursor = messageInputRef.current?.selectionStart ?? value.length;
-    const beforeCursor = value.slice(0, cursor);
-    const match = beforeCursor.match(/(?:^|\s)@([^\s@]*)$/);
+    const match = value.slice(0, cursor).match(/(?:^|\s)@([^\s@]*)$/);
     setMentionQuery(match ? match[1].toLowerCase() : null);
   }
 
@@ -2515,115 +2506,104 @@ function TeamChat({ userId, profile, setNotice }) {
     const next = draft.slice(0, start) + token + draft.slice(cursor);
     setDraft(next);
     setMentionQuery(null);
-    requestAnimationFrame(() => {
-      input?.focus();
-      const nextCursor = start + token.length;
-      input?.setSelectionRange(nextCursor, nextCursor);
-    });
+    requestAnimationFrame(() => { input?.focus(); const nextCursor = start + token.length; input?.setSelectionRange(nextCursor, nextCursor); });
   }
 
   async function sendMessage(event) {
     event.preventDefault();
     const text = draft.trim();
     if ((!text && !file) || busy) return;
-    setBusy(true);
-    setNotice('');
+    setBusy(true); setNotice('');
     let attachment = {};
     if (file) {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'attachment';
       const path = userId + '/' + Date.now() + '-' + safeName;
-      const { error: uploadError } = await supabase.storage.from('team-chat-files')
-        .upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' });
-      if (uploadError) {
-        setNotice('Attachment upload failed: ' + uploadError.message);
-        setBusy(false);
-        return;
-      }
+      const { error: uploadError } = await supabase.storage.from('team-chat-files').upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' });
+      if (uploadError) { setNotice('Attachment upload failed: ' + uploadError.message); setBusy(false); return; }
       attachment = { attachment_path: path, attachment_name: file.name, attachment_type: file.type || null };
     }
-    const { error } = await supabase.from('team_messages').insert({
-      sender_id: userId, message: text || (file ? file.name : ''),
-      reply_to_message_id: replyTo?.id || null, ...attachment
-    });
+    const { error } = await supabase.from('team_messages').insert({ sender_id: userId, message: text || (file ? file.name : ''), reply_to_message_id: replyTo?.id || null, ...attachment });
     if (error) setNotice('Message could not be sent: ' + error.message);
-    else {
-      setDraft(''); setFile(null); setReplyTo(null); setMentionQuery(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      await loadChat();
-    }
+    else { setDraft(''); setFile(null); setReplyTo(null); setMentionQuery(null); if (fileInputRef.current) fileInputRef.current.value = ''; await loadChat(); }
     setBusy(false);
   }
 
   async function openAttachment(message) {
     if (!message.attachment_path) return;
-    const { data, error } = await supabase.storage.from('team-chat-files')
-      .createSignedUrl(message.attachment_path, 60);
+    const { data, error } = await supabase.storage.from('team-chat-files').createSignedUrl(message.attachment_path, 60);
     if (error) setNotice('Could not open attachment: ' + error.message);
     else if (data?.signedUrl) window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
   }
 
   const memberById = Object.fromEntries(members.map(member => [member.id, member]));
   const messageById = Object.fromEntries(messages.map(message => [message.id, message]));
-  const formatTime = value => new Intl.DateTimeFormat('en-NG', {
-    timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short'
-  }).format(new Date(value));
+  const formatTime = value => new Intl.DateTimeFormat('en-NG', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+  const formatDay = value => new Intl.DateTimeFormat('en-NG', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value));
 
   function renderMessageText(value, mine) {
-    const parts = String(value || '').split(/(@\[[^\]]+\]\([0-9a-f-]{36}\))/gi);
-    return parts.map((part, index) => {
-      const mention = part.match(/^@\[([^\]]+)\]\(([0-9a-f-]{36})\)$/i);
+    return String(value || '').split(/(@\[[^\]]+\]\([0-9a-f-]{36}\))/gi).map((part, index) => {
+      const mention = part.match(/^@\[[^\]]+\]\(([0-9a-f-]{36})\)$/i);
       if (!mention) return <Fragment key={index}>{part}</Fragment>;
-      const person = memberById[mention[2]];
-      return <strong key={index} style={{ color: mine ? '#fde68a' : 'var(--primary, #173b63)' }}>@{person?.full_name || mention[1]}</strong>;
+      const person = memberById[mention[1]];
+      return <strong key={index} className="team-chat-mention">@{person?.full_name || 'teammate'}</strong>;
     });
   }
 
-  const suggestions = mentionQuery === null ? [] : members.filter(member =>
-    member.id !== userId && (member.full_name || '').toLowerCase().includes(mentionQuery)
-  ).slice(0, 5);
+  const suggestions = mentionQuery === null ? [] : members.filter(member => member.id !== userId && (member.full_name || '').toLowerCase().includes(mentionQuery)).slice(0, 5);
+  const lastMessage = messages[messages.length - 1];
+  const myName = profile?.full_name || 'You';
 
-  return <div className="panel" style={{ padding: 0, overflow: 'hidden' }}>
-    <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border, #e5e7eb)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-      <div><h2 style={{ margin: 0 }}>Team conversation</h2><p style={{ margin: '5px 0 0', color: 'var(--muted, #64748b)', fontSize: 13 }}>Mention a teammate with @ or reply directly to a message.</p></div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span style={{ fontSize: 12, color: 'var(--muted, #64748b)' }}>{members.length} active team members</span><button type="button" className="secondary-btn" onClick={loadChat}>Refresh</button></div>
+  return <section className="team-chat-shell" aria-label="Team messenger">
+    <header className="team-chat-header">
+      <div className="team-chat-brand"><div className="team-chat-brand-icon"><MessageCircle size={22}/></div><div><h2>Team messenger</h2><p><span className="team-chat-live-dot"/> {members.length} team members · Live conversation</p></div></div>
+      <button type="button" className="team-chat-refresh" onClick={loadChat}><Activity size={15}/> Refresh</button>
+    </header>
+    <div className="team-chat-members">
+      <div className="team-chat-members-label">TEAM MEMBERS</div>
+      <div className="team-chat-member-list">
+        {members.map(member => <div key={member.id} className="team-chat-member" title={member.role === 'admin' ? 'Administrator' : 'Sales representative'}>
+          <span className="team-chat-avatar">{member.avatar_url ? <img src={member.avatar_url} alt=""/> : (member.full_name || 'U').slice(0,1).toUpperCase()}<i/></span>
+          <span><strong>{member.id === userId ? 'You' : member.full_name || 'Team member'}</strong><small>{member.id === userId ? 'Your account' : member.role === 'admin' ? 'Administrator' : 'Team member'}</small></span>
+        </div>)}
+      </div>
     </div>
-    <div style={{ padding: '14px 18px', background: 'var(--surface-soft, #f8fafc)', borderBottom: '1px solid var(--border, #e5e7eb)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-      {members.map(member => <span key={member.id} title={member.role === 'admin' ? 'Administrator' : 'Sales representative'} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid var(--border, #e2e8f0)', background: 'var(--surface, #fff)', borderRadius: 20, padding: '5px 9px', fontSize: 12 }}>
-        <span style={{ width: 23, height: 23, borderRadius: '50%', display: 'grid', placeItems: 'center', overflow: 'hidden', background: '#e2e8f0', color: '#334155', fontWeight: 700 }}>{member.avatar_url ? <img src={member.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }}/> : (member.full_name || 'U').slice(0,1).toUpperCase()}</span>
-        {member.full_name || 'Team member'}{member.id === userId ? ' (You)' : ''}
-      </span>)}
-    </div>
-    <div aria-live="polite" style={{ height: 'min(58vh, 560px)', minHeight: 280, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: 12, background: 'var(--surface-soft, #f8fafc)' }}>
-      {loadingChat ? <div className="empty-state">Loading team messages…</div> : messages.length ? messages.map(message => {
+    <div className="team-chat-wallpaper" aria-live="polite">
+      <div className="team-chat-date-chip">TEAM CONVERSATION</div>
+      {loadingChat ? <div className="team-chat-empty">Loading messages…</div> : messages.length ? messages.map(message => {
         const mine = message.sender_id === userId;
         const sender = memberById[message.sender_id];
         const parent = message.reply_to_message_id ? messageById[message.reply_to_message_id] : null;
         const parentSender = parent ? memberById[parent.sender_id] : null;
-        return <div key={message.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', width: 'fit-content', maxWidth: 'min(88%, 620px)', background: mine ? 'var(--primary, #173b63)' : 'var(--surface, #fff)', color: mine ? '#fff' : 'var(--text, #172033)', border: mine ? 'none' : '1px solid var(--border, #e2e8f0)', borderRadius: mine ? '16px 16px 4px 16px' : '16px 16px 16px 4px', padding: '10px 13px', boxShadow: '0 1px 2px rgba(15,23,42,.05)' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, opacity: .8, marginBottom: 5 }}>{mine ? 'You' : sender?.full_name || 'Team member'}</div>
-          {parent && <div style={{ borderLeft: '3px solid currentColor', padding: '5px 8px', marginBottom: 8, background: 'rgba(127,127,127,.12)', borderRadius: 5, fontSize: 11, opacity: .85 }}><strong>{parentSender?.full_name || 'Team member'}</strong><div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 300 }}>{parent.message}</div></div>}
-          {message.message && <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 14, lineHeight: 1.5 }}>{renderMessageText(message.message, mine)}</div>}
-          {message.attachment_path && <button type="button" onClick={() => openAttachment(message)} style={{ marginTop: 7, display: 'flex', alignItems: 'center', gap: 7, border: '1px solid currentColor', borderRadius: 8, padding: '7px 9px', color: 'inherit', background: 'transparent', cursor: 'pointer', textAlign: 'left' }}><FileText size={16}/><span style={{ fontSize: 12 }}>{message.attachment_name || 'Open attachment'}</span></button>}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, marginTop: 6 }}><span style={{ fontSize: 10, opacity: .65 }}>{formatTime(message.created_at)}</span><button type="button" onClick={() => { setReplyTo(message); messageInputRef.current?.focus(); }} style={{ border: 0, background: 'transparent', color: 'inherit', opacity: .85, cursor: 'pointer', fontSize: 11, padding: 0 }}>Reply</button></div>
+        return <div key={message.id} className={'team-chat-message-row ' + (mine ? 'mine' : 'theirs')}>
+          {!mine && <span className="team-chat-message-avatar">{sender?.avatar_url ? <img src={sender.avatar_url} alt=""/> : (sender?.full_name || 'T').slice(0,1).toUpperCase()}</span>}
+          <article className="team-chat-bubble">
+            {!mine && <div className="team-chat-sender">{sender?.full_name || 'Team member'}</div>}
+            {parent && <div className="team-chat-reply-quote"><strong>{parentSender?.full_name || 'Team member'}</strong><span>{parent.message || parent.attachment_name || 'Attachment'}</span></div>}
+            {message.message && <div className="team-chat-message-text">{renderMessageText(message.message, mine)}</div>}
+            {message.attachment_path && <button type="button" className="team-chat-attachment" onClick={() => openAttachment(message)}><FileText size={17}/><span>{message.attachment_name || 'Open attachment'}</span></button>}
+            <footer><time title={formatDay(message.created_at)}>{formatTime(message.created_at)}</time><button type="button" onClick={() => { setReplyTo(message); messageInputRef.current?.focus(); }}>Reply</button></footer>
+          </article>
         </div>;
-      }) : <div className="empty-state"><div className="empty-icon"><MessageCircle size={23}/></div><strong>No messages yet</strong><span>Send the first message to start the team conversation.</span></div>}
+      }) : <div className="team-chat-empty"><MessageCircle size={30}/><strong>No messages yet</strong><span>Start the conversation with your team.</span></div>}
       <div ref={bottomRef}/>
     </div>
-    <form onSubmit={sendMessage} style={{ padding: 14, borderTop: '1px solid var(--border, #e5e7eb)', display: 'flex', alignItems: 'flex-end', gap: 9 }}>
-      <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain" style={{ display: 'none' }} onChange={event => setFile(event.target.files?.[0] || null)}/>
-      <button type="button" className="secondary-btn" title="Attach image or file" onClick={() => fileInputRef.current?.click()} disabled={busy}><Plus size={17}/></button>
-      <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-        {replyTo && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '7px 9px', marginBottom: 6, borderLeft: '3px solid var(--primary, #173b63)', background: 'var(--surface-soft, #f1f5f9)', borderRadius: 6, fontSize: 12 }}><span><strong>Replying to {memberById[replyTo.sender_id]?.full_name || 'team member'}:</strong> {replyTo.message.slice(0, 100)}</span><button type="button" onClick={() => setReplyTo(null)} style={{ border: 0, background: 'transparent', cursor: 'pointer' }}>×</button></div>}
-        {file && <div style={{ fontSize: 12, marginBottom: 5, color: 'var(--muted, #64748b)' }}>Attached: {file.name} <button type="button" onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} style={{ border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>Remove</button></div>}
-        <textarea ref={messageInputRef} value={draft} onChange={event => updateDraft(event.target.value)} rows={2} placeholder="Write a message… type @ to tag a member" style={{ width: '100%', resize: 'vertical', border: '1px solid var(--border, #cbd5e1)', borderRadius: 10, padding: '10px 12px', font: 'inherit', background: 'var(--surface, #fff)', color: 'var(--text, #172033)', boxSizing: 'border-box' }}/>
-        {suggestions.length > 0 && <div style={{ position: 'absolute', zIndex: 5, bottom: '100%', left: 0, right: 0, marginBottom: 5, padding: 5, border: '1px solid var(--border, #cbd5e1)', borderRadius: 9, background: 'var(--surface, #fff)', boxShadow: '0 8px 24px rgba(0,0,0,.12)' }}>{suggestions.map(member => <button key={member.id} type="button" onMouseDown={event => event.preventDefault()} onClick={() => insertMention(member)} style={{ display: 'block', width: '100%', padding: '9px', textAlign: 'left', border: 0, borderRadius: 6, background: 'transparent', color: 'var(--text, #172033)', cursor: 'pointer' }}>{member.full_name || 'Team member'} <small>· {member.role === 'admin' ? 'Admin' : 'Representative'}</small></button>)}</div>}
+    <form className="team-chat-composer" onSubmit={sendMessage}>
+      <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain" hidden onChange={event => setFile(event.target.files?.[0] || null)}/>
+      {replyTo && <div className="team-chat-replying"><span><strong>Replying to {memberById[replyTo.sender_id]?.full_name || 'team member'}</strong><small>{replyTo.message || replyTo.attachment_name || 'Attachment'}</small></span><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={17}/></button></div>}
+      {file && <div className="team-chat-file-chip">{file.name}<button type="button" onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}>Remove</button></div>}
+      <div className="team-chat-compose-row">
+        <button type="button" className="team-chat-attach" title="Attach image or file" onClick={() => fileInputRef.current?.click()} disabled={busy}><Plus size={21}/></button>
+        <div className="team-chat-input-wrap">
+          <textarea ref={messageInputRef} value={draft} onChange={event => updateDraft(event.target.value)} rows={1} placeholder="Message your team…" />
+          {suggestions.length > 0 && <div className="team-chat-mentions">{suggestions.map(member => <button key={member.id} type="button" onMouseDown={event => event.preventDefault()} onClick={() => insertMention(member)}><span className="team-chat-mention-avatar">{(member.full_name || 'T').slice(0,1).toUpperCase()}</span><span>{member.full_name || 'Team member'}<small>{member.role === 'admin' ? 'Admin' : 'Representative'}</small></span></button>)}</div>}
+        </div>
+        <button type="submit" className="team-chat-send" disabled={busy || (!draft.trim() && !file)} aria-label="Send message">{busy ? '…' : <MessageCircle size={20}/>}</button>
       </div>
-      <button type="submit" className="primary-small" disabled={busy || (!draft.trim() && !file)}>{busy ? 'Sending…' : 'Send'}</button>
+      <div className="team-chat-compose-hint">Enter to send · Use @ to mention a teammate · Attach a file with +</div>
     </form>
-    <div style={{ padding: '0 16px 12px', fontSize: 11, color: 'var(--muted, #64748b)' }}>Messages are visible to signed-in team members. Attachments are private to the CRM team (maximum 10 MB).</div>
-  </div>;
+    <div className="team-chat-privacy">Messages and attachments are private to signed-in team members.</div>
+  </section>;
 }
-
 
 function StoreFinderMap({ setNotice, isAdmin, userId }) {
   const mapElement = useRef(null);
