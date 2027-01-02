@@ -1926,3 +1926,38 @@
 .app-shell .customer-collections-workspace .table-scroll table {
   min-width:900px;
 }
+
+
+/* Monthly Collections — keep the complete payment-date total readable. */
+.app-shell .customer-collections-workspace .monthly-collections-panel > .store-year-summary > div:first-child {
+  grid-column:1 / -1 !important;
+  min-width:0 !important;
+  overflow-x:auto !important;
+  overscroll-behavior-x:contain;
+}
+.app-shell .customer-collections-workspace .monthly-collections-panel > .store-year-summary > div:first-child > strong {
+  display:block !important;
+  width:max-content !important;
+  min-width:max-content !important;
+  max-width:none !important;
+  margin:7px 0 3px !important;
+  font-family:Manrope,'DM Sans',sans-serif !important;
+  font-size:clamp(17px,4.5vw,23px) !important;
+  font-weight:900 !important;
+  line-height:1.35 !important;
+  letter-spacing:-.025em !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  overflow-wrap:normal !important;
+  word-break:normal !important;
+  font-variant-numeric:tabular-nums;
+}
+@media(max-width:760px) {
+  .app-shell .customer-collections-workspace .monthly-collections-panel > .store-year-summary {
+    grid-template-columns:1fr !important;
+    gap:9px !important;
+  }
+  .app-shell .customer-collections-workspace .monthly-collections-panel > .store-year-summary > div:first-child {
+    grid-column:1 !important;
+  }
+}
