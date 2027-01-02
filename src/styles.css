@@ -1323,3 +1323,51 @@
     gap:3px !important;
   }
 }
+
+
+/* Give each representative's visit/activity/follow-up disclosure its own card. */
+.app-shell .representative-activity-visits-workspace .activity-rep-details {
+  display:block !important;
+  min-width:0 !important;
+  margin-top:0 !important;
+  padding:12px !important;
+  border:1px solid var(--border) !important;
+  border-radius:12px !important;
+  background:var(--surface) !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-rep-details summary {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  cursor:pointer !important;
+  list-style-position:inside !important;
+  font-weight:750 !important;
+  line-height:1.45 !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-rep-details summary span {
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  flex:0 0 auto !important;
+  min-width:76px !important;
+  padding:7px 10px !important;
+  border:1px solid var(--border) !important;
+  border-radius:9px !important;
+  background:var(--panel) !important;
+  font-size:11px !important;
+  font-weight:800 !important;
+  text-align:center !important;
+}
+.app-shell .representative-activity-visits-workspace .activity-rep-details[open] summary {
+  padding-bottom:10px !important;
+  border-bottom:1px solid var(--border) !important;
+}
+@media(max-width:520px) {
+  .app-shell .representative-activity-visits-workspace .activity-rep-details summary {
+    align-items:flex-start !important;
+  }
+  .app-shell .representative-activity-visits-workspace .activity-rep-details summary span {
+    min-width:68px !important;
+  }
+}
