@@ -1119,9 +1119,24 @@ function QuarterlyStoreRankingBoard({ setNotice }) {
     </div>
     <div className="panel">
       <div className="panel-heading"><div><h2>{quarterLabel} store leaderboard</h2><p>Only stores with purchases in this quarter are ranked.</p></div><span className="table-count">{ranking.length} stores</span></div>
-      {busy ? <div className="empty-state">Loading quarterly ranking…</div> : ranking.length ? <div className="table-scroll"><table className="quarterly-ranking-table"><thead><tr><th>Rank</th><th>Store</th><th className="right">Purchases</th><th className="right">Paid</th><th className="right">Outstanding</th><th className="right">Avg. days to clear</th><th className="right">Purchase score</th><th className="right">Payment score</th><th className="right">Overall score</th></tr></thead><tbody>
-        {ranking.map((row,index) => <tr key={row.store.id} className={index === 0 ? 'quarterly-ranking-winner' : ''}><td><strong className="quarterly-rank-number">{index + 1}</strong></td><td><strong>{row.store.store_name}</strong><small className="quarterly-store-location">{[row.store.city,row.store.lga].filter(Boolean).join(' · ')}</small></td><td className="right amount">{moneyExact(row.purchases)}</td><td className="right">{moneyExact(row.paid)}</td><td className="right">{moneyExact(row.outstanding)}</td><td className="right">{row.averageClearDays === null ? 'Not fully cleared' : row.averageClearDays.toFixed(1) + ' days'}</td><td className="right">{row.purchaseScore.toFixed(1)}%</td><td className="right">{row.paymentScore.toFixed(1)}%</td><td className="right"><strong>{row.overallScore.toFixed(1)}%</strong></td></tr>)}
-      </tbody><tfoot><tr><th colSpan="2">Quarter total</th><th className="right">{moneyExact(totalPurchases)}</th><th className="right">{moneyExact(totalPaid)}</th><th className="right">{moneyExact(totalOutstanding)}</th><th colSpan="4"></th></tr></tfoot></table></div> : <div className="empty-state"><Trophy size={24}/><strong>No store purchases found for {quarterLabel}</strong><span>Choose another quarter or year. Opening balances are not counted as quarterly purchases.</span></div>}
+      {busy ? <div className="empty-state">Loading quarterly ranking…</div> : ranking.length ? <div className="quarterly-ranking-cards">
+        {ranking.map((row,index) => <article key={row.store.id} className={index === 0 ? 'quarterly-store-card quarterly-ranking-winner' : 'quarterly-store-card'}>
+          <div className="quarterly-store-card-head">
+            <div className="quarterly-store-identity"><span className="quarterly-rank-number">#{index + 1}</span><div><strong>{row.store.store_name}</strong><small className="quarterly-store-location">{[row.store.city,row.store.lga].filter(Boolean).join(' · ') || 'Location not recorded'}</small></div></div>
+            <div className="quarterly-overall-score"><span>OVERALL SCORE</span><strong>{row.overallScore.toFixed(1)}%</strong></div>
+          </div>
+          <div className="quarterly-store-metrics">
+            <div><span>Purchases</span><strong>{moneyExact(row.purchases)}</strong></div>
+            <div><span>Paid</span><strong>{moneyExact(row.paid)}</strong></div>
+            <div><span>Outstanding</span><strong>{moneyExact(row.outstanding)}</strong></div>
+            <div><span>Avg. days to clear</span><strong>{row.averageClearDays === null ? 'Not fully cleared' : row.averageClearDays.toFixed(1) + ' days'}</strong></div>
+            <div><span>Purchase score</span><strong>{row.purchaseScore.toFixed(1)}%</strong></div>
+            <div><span>Payment score</span><strong>{row.paymentScore.toFixed(1)}%</strong></div>
+            <div><span>Invoices</span><strong>{row.invoiceCount}</strong></div>
+          </div>
+        </article>)}
+        <div className="quarterly-ranking-total"><strong>Quarter total</strong><span>Purchases: <b>{moneyExact(totalPurchases)}</b></span><span>Paid: <b>{moneyExact(totalPaid)}</b></span><span>Outstanding: <b>{moneyExact(totalOutstanding)}</b></span></div>
+      </div> : <div className="empty-state"><Trophy size={24}/><strong>No store purchases found for {quarterLabel}</strong><span>Choose another quarter or year. Opening balances are not counted as quarterly purchases.</span></div>}
     </div>
     <p className="quarterly-ranking-footnote">Previous quarters remain available from the year and quarter selectors. Results use invoice supply dates and payments recorded on or before the selected quarter end. Late or partial payments reduce the payment score.</p>
   </div>;
