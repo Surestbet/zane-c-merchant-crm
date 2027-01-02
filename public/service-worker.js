@@ -4,8 +4,8 @@ self.addEventListener('push', event => {
   const title = data.title || 'ZANE C MERCHANT ENTERPRISE';
   const options = {
     body: data.body || 'You have a new business alert.',
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    icon: '/icon.svg?v=1.2.2',
+    badge: '/icon.svg?v=1.2.2',
     data: { url: data.url || '/' }
   };
   event.waitUntil(self.registration.showNotification(title, options));
