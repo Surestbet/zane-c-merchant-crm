@@ -19,7 +19,7 @@ function urlBase64ToUint8Array(value) {
 }
 
 const navItems = [
-  ['Overview', LayoutDashboard], ['Store Finder', MapPinned], ['Stores', Store], ['Excel Import', ArrowDownToLine], ['Sales & Invoices', ClipboardList], ['Monthly Report', CalendarDays],
+  ['Overview', LayoutDashboard], ['Store Finder', MapPinned], ['Stores', Store], ['Inactive Stores', Bell], ['Excel Import', ArrowDownToLine], ['Sales & Invoices', ClipboardList], ['Monthly Report', CalendarDays],
   ['Collections', Wallet], ['Store Financial Summary', CreditCard], ['Store Account Statement', FileText], ['Quarterly Store Ranking', Trophy], ['FSS Team', Users], ['FSS Performance', Activity], ['FSS Activity & Visits', ClipboardList], ['Activities', Activity],
   ['Team Chat', MessageCircle], ['Settings', Settings], ['User & Access Management', ShieldCheck]
 ];
@@ -139,7 +139,7 @@ export default function App() {
     const { data, error } = await supabase.from('profiles').select('full_name,email,role,active,avatar_url').eq('id', userId).maybeSingle();
     if (error) setNotice(error.message);
     const hiddenForRepresentatives = ['FSS Team','User & Access Management','FSS Activity & Visits','Excel Import','Monthly Report'];
-    const limitedAdminPages = ['Overview','Stores','Sales & Invoices','Monthly Report','Collections','Store Financial Summary','Quarterly Store Ranking','FSS Performance','Team Chat','Activities'];
+    const limitedAdminPages = ['Overview','Stores','Inactive Stores','Sales & Invoices','Monthly Report','Collections','Store Financial Summary','Quarterly Store Ranking','FSS Performance','Team Chat','Activities'];
     const allowedPages = navItems.filter(([label]) => data?.role === 'admin' || (data?.role === 'limited_admin' ? limitedAdminPages.includes(label) : !hiddenForRepresentatives.includes(label))).map(([label]) => label);
     try {
       const savedPage = window.localStorage.getItem('zane-crm:last-page:' + userId);
@@ -418,7 +418,7 @@ export default function App() {
 
   const isAdmin = profile.role === 'admin';
   const isLimitedAdmin = profile.role === 'limited_admin';
-  const limitedAdminPages = ['Overview','Stores','Sales & Invoices','Monthly Report','Collections','Store Financial Summary','Quarterly Store Ranking','FSS Performance','Team Chat','Activities'];
+  const limitedAdminPages = ['Overview','Stores','Inactive Stores','Sales & Invoices','Monthly Report','Collections','Store Financial Summary','Quarterly Store Ranking','FSS Performance','Team Chat','Activities'];
   return (
     <div className="app-shell">
       <aside className={mobileMenu ? 'sidebar open' : 'sidebar'}>
@@ -448,7 +448,7 @@ export default function App() {
               <button type="button" className="notification-later" onClick={() => setShowNotificationPrompt(false)}>Not now</button>
             </div>
           </div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} refreshing={refreshingDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget} onNavigate={nextPage => { setPage(nextPage); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Monthly Report' && (isAdmin || isLimitedAdmin) ? <MonthlyReport isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Overdue Stores' ? <OverdueStoresDirectory setNotice={setNotice} onOpenStatement={storeId => { setStatementStoreId(storeId); setPage('Store Account Statement'); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Outstanding Stores' ? <OutstandingStoresDirectory setNotice={setNotice} onOpenStatement={storeId => { setStatementStoreId(storeId); setPage('Store Account Statement'); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Store Account Statement' ? <StoreAccountStatement key={statementStoreId || 'default'} isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice} initialStoreId={statementStoreId}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'FSS Team' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'FSS Performance' ? (isAdmin || isLimitedAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'FSS Activity & Visits' && isAdmin ? <div className="representative-activity-visits-workspace"><RepresentativeActivityReport setNotice={setNotice}/></div> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} isReadOnly={isLimitedAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' ? <AppSettings isAdmin={isAdmin} userId={session.user.id} darkMode={darkMode} setDarkMode={setDarkMode} enablePushNotifications={enablePushNotifications} pushBusy={pushBusy} setNotice={setNotice}/> : page === 'User & Access Management' && isAdmin ? <UserAccessManagement currentUserId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} refreshing={refreshingDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget} onNavigate={nextPage => { setPage(nextPage); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Inactive Stores' ? <InactiveStoresDirectory userId={session.user.id} profile={profile} isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} setNotice={setNotice}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Monthly Report' && (isAdmin || isLimitedAdmin) ? <MonthlyReport isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Overdue Stores' ? <OverdueStoresDirectory setNotice={setNotice} onOpenStatement={storeId => { setStatementStoreId(storeId); setPage('Store Account Statement'); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Outstanding Stores' ? <OutstandingStoresDirectory setNotice={setNotice} onOpenStatement={storeId => { setStatementStoreId(storeId); setPage('Store Account Statement'); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Store Account Statement' ? <StoreAccountStatement key={statementStoreId || 'default'} isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice} initialStoreId={statementStoreId}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'FSS Team' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'FSS Performance' ? (isAdmin || isLimitedAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'FSS Activity & Visits' && isAdmin ? <div className="representative-activity-visits-workspace"><RepresentativeActivityReport setNotice={setNotice}/></div> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} isReadOnly={isLimitedAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' ? <AppSettings isAdmin={isAdmin} userId={session.user.id} darkMode={darkMode} setDarkMode={setDarkMode} enablePushNotifications={enablePushNotifications} pushBusy={pushBusy} setNotice={setNotice}/> : page === 'User & Access Management' && isAdmin ? <UserAccessManagement currentUserId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -2425,6 +2425,194 @@ function RepresentativeActivityReport({ setNotice }) {
   </div>;
 }
 
+
+
+function InactiveStoresDirectory({ userId, profile, isAdmin, isLimitedAdmin, setNotice }) {
+  const [stores, setStores] = useState([]);
+  const [assignments, setAssignments] = useState([]);
+  const [followups, setFollowups] = useState([]);
+  const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [schedulingStoreId, setSchedulingStoreId] = useState('');
+  const [today, setToday] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }));
+
+  function dateDaysBetween(startDate, endDate) {
+    if (!startDate || !endDate) return 0;
+    const start = new Date(startDate + 'T00:00:00Z').getTime();
+    const end = new Date(endDate + 'T00:00:00Z').getTime();
+    return Math.max(0, Math.floor((end - start) / 86400000));
+  }
+
+  function formatDate(value) {
+    if (!value) return 'No purchase recorded';
+    const date = new Date(value + 'T12:00:00Z');
+    return new Intl.DateTimeFormat('en-NG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' }).format(date);
+  }
+
+  async function loadInactiveStores() {
+    setBusy(true);
+    const currentToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+    setToday(currentToday);
+    const [storeResult, invoiceResult, assignmentResult, followupResult] = await Promise.all([
+      supabase.from('stores').select('id,store_name,phone,contact_person,city,lga,state,created_at').eq('active', true).order('store_name'),
+      supabase.from('sales_invoices').select('store_id,supplied_date,is_opening_balance').not('supplied_date', 'is', null),
+      supabase.from('store_assignments').select('store_id,representative_id,active').eq('active', true),
+      supabase.from('store_followups').select('id,store_id,status,due_date,notes,created_at').eq('follow_up_type', 'order').order('created_at', { ascending: false })
+    ]);
+    const errors = [storeResult.error, invoiceResult.error, assignmentResult.error, followupResult.error].filter(Boolean);
+    if (errors.length) {
+      setNotice('Could not load inactive stores: ' + errors.map(error => error.message).join(' · '));
+      setBusy(false);
+      return;
+    }
+
+    const representativeIds = [...new Set((assignmentResult.data || []).map(row => row.representative_id).filter(Boolean))];
+    let representativeProfiles = [];
+    if (representativeIds.length && (isAdmin || isLimitedAdmin)) {
+      const { data, error } = await supabase.from('profiles').select('id,full_name').in('id', representativeIds);
+      if (!error) representativeProfiles = data || [];
+    }
+    if (!isAdmin && !isLimitedAdmin && profile?.full_name) {
+      representativeProfiles = [{ id: userId, full_name: profile.full_name }];
+    }
+
+    const lastPurchaseByStore = {};
+    for (const invoice of invoiceResult.data || []) {
+      if (invoice.is_opening_balance || !invoice.supplied_date) continue;
+      const previous = lastPurchaseByStore[invoice.store_id];
+      if (!previous || invoice.supplied_date > previous) lastPurchaseByStore[invoice.store_id] = invoice.supplied_date;
+    }
+    const profileById = Object.fromEntries(representativeProfiles.map(row => [row.id, row.full_name]));
+    const assignmentsByStore = {};
+    for (const row of assignmentResult.data || []) {
+      if (!row.active) continue;
+      const names = assignmentsByStore[row.store_id] || [];
+      const name = profileById[row.representative_id];
+      if (name && !names.includes(name)) names.push(name);
+      assignmentsByStore[row.store_id] = names;
+    }
+    const latestFollowupByStore = {};
+    for (const row of followupResult.data || []) {
+      if (!String(row.notes || '').includes('[INACTIVE-STORE]')) continue;
+      if (!latestFollowupByStore[row.store_id]) latestFollowupByStore[row.store_id] = row;
+    }
+
+    const inactive = (storeResult.data || []).map(store => {
+      const lastPurchaseDate = lastPurchaseByStore[store.id] || null;
+      const registrationDate = store.created_at
+        ? new Date(store.created_at).toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' })
+        : currentToday;
+      const referenceDate = lastPurchaseDate || registrationDate;
+      const daysInactive = dateDaysBetween(referenceDate, currentToday);
+      return {
+        ...store,
+        lastPurchaseDate,
+        registrationDate,
+        referenceDate,
+        daysInactive,
+        representativeNames: assignmentsByStore[store.id] || [],
+        latestFollowup: latestFollowupByStore[store.id] || null
+      };
+    }).filter(store => store.daysInactive >= 30)
+      .sort((a, b) => b.daysInactive - a.daysInactive || a.store_name.localeCompare(b.store_name));
+
+    setStores(inactive);
+    setAssignments(assignmentResult.data || []);
+    setFollowups(followupResult.data || []);
+    setBusy(false);
+  }
+
+  useEffect(() => { loadInactiveStores(); }, [userId]);
+
+  async function scheduleStoreFollowup(store) {
+    setSchedulingStoreId(store.id);
+    const lastPurchaseText = store.lastPurchaseDate ? formatDate(store.lastPurchaseDate) : 'No purchase recorded since registration';
+    const notes = '[INACTIVE-STORE] 30-day purchase inactivity follow-up. ' +
+      'Last purchase: ' + lastPurchaseText + '. ' +
+      'Store has been inactive for ' + store.daysInactive + ' days. Contact the store to check stock requirements and discuss the next order.';
+    const { error } = await supabase.from('store_followups').insert({
+      store_id: store.id,
+      follow_up_type: 'order',
+      due_date: today,
+      notes,
+      created_by: userId
+    });
+    if (error) {
+      setNotice('Could not schedule this follow-up: ' + error.message);
+    } else {
+      setNotice('Follow-up scheduled for ' + store.store_name + '.');
+      await loadInactiveStores();
+    }
+    setSchedulingStoreId('');
+  }
+
+  function whatsappUrl(store) {
+    let phone = String(store.phone || '').replace(/\D/g, '');
+    if (phone.startsWith('0')) phone = '234' + phone.slice(1);
+    else if (phone.length === 10) phone = '234' + phone;
+    if (!phone) return '';
+    const contact = store.contact_person || store.store_name || 'there';
+    const lastPurchase = store.lastPurchaseDate ? 'Our records show that your last purchase was on ' + formatDate(store.lastPurchaseDate) + '.' : 'Our records show that we have not yet recorded a purchase for your store.';
+    const message = 'Good day ' + contact + ',\n\n' +
+      'I hope business is going well.\n\n' +
+      'This is a friendly check-in from Zane C Merchant Enterprise. ' + lastPurchase +
+      ' We would like to know if you have any current stock requirements or products you would like us to supply.\n\n' +
+      'Please let us know how we can support your next order. We appreciate your business and look forward to hearing from you.\n\n' +
+      'Thank you,\nZane C Merchant Enterprise';
+    return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
+  }
+
+  const visibleStores = stores.filter(store =>
+    [store.store_name, store.phone, store.contact_person, store.city, store.lga, ...store.representativeNames]
+      .some(value => String(value || '').toLowerCase().includes(search.toLowerCase()))
+  );
+  const noPurchaseCount = stores.filter(store => !store.lastPurchaseDate).length;
+  const scheduledCount = stores.filter(store => store.latestFollowup?.status === 'pending').length;
+
+  return <div className="inactive-stores-workspace">
+    <div className="section-title">
+      <div><h2>Inactive Stores</h2><p>Stores with no recorded purchase in the last 30 days.</p></div>
+      <button type="button" className="secondary-btn" onClick={loadInactiveStores} disabled={busy}><Activity size={15} className={busy ? 'refreshing-icon' : ''}/>{busy ? 'Refreshing…' : 'Refresh'}</button>
+    </div>
+    <div className="inactive-store-summary">
+      <div><span>Inactive stores</span><strong>{stores.length}</strong><small>30 days or more without a purchase</small></div>
+      <div><span>No purchase history</span><strong>{noPurchaseCount}</strong><small>Stores with no recorded sales invoice</small></div>
+      <div><span>Follow-ups scheduled</span><strong>{scheduledCount}</strong><small>Pending inactivity follow-ups</small></div>
+    </div>
+    <div className="panel inactive-store-list-panel">
+      <div className="panel-heading"><div><h2>Stores requiring attention</h2><p>Purchase activity is measured using invoice supply dates, not payment dates.</p></div><span className="table-count">{visibleStores.length} stores</span></div>
+      <div className="inactive-store-toolbar">
+        <div className="store-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search store, phone or representative…"/></div>
+      </div>
+      {visibleStores.length ? <div className="inactive-store-cards">
+        {visibleStores.map(store => {
+          const wa = whatsappUrl(store);
+          const followup = store.latestFollowup;
+          return <article className="inactive-store-card" key={store.id}>
+            <div className="inactive-store-card-heading">
+              <div><h3>{store.store_name}</h3><p>{[store.city, store.lga, store.state].filter(Boolean).join(', ') || 'Location not recorded'}</p></div>
+              <span className="inactive-days-badge">{store.daysInactive} days inactive</span>
+            </div>
+            <div className="inactive-store-details">
+              <div><small>Last purchase</small><strong>{store.lastPurchaseDate ? formatDate(store.lastPurchaseDate) : 'No purchase recorded'}</strong></div>
+              <div><small>Phone number</small><strong>{store.phone || 'Not provided'}</strong></div>
+              <div><small>Assigned FSS</small><strong>{store.representativeNames.length ? store.representativeNames.join(', ') : 'Unassigned'}</strong></div>
+              <div><small>Follow-up status</small><strong className={followup?.status === 'pending' ? 'inactive-followup-pending' : followup?.status === 'completed' ? 'inactive-followup-complete' : ''}>{followup?.status === 'pending' ? 'Pending follow-up' : followup?.status === 'completed' ? 'Previously completed' : 'Not scheduled'}</strong></div>
+            </div>
+            <div className="inactive-store-actions">
+              {followup?.status === 'pending'
+                ? <span className="inactive-followup-note"><CheckCircle2 size={15}/> Follow-up already scheduled for {followup.due_date}</span>
+                : <button type="button" className="primary-small" disabled={!!schedulingStoreId} onClick={() => scheduleStoreFollowup(store)}>{schedulingStoreId === store.id ? 'Scheduling…' : 'Schedule follow-up'}</button>}
+              {wa && <a className="followup-whatsapp" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14}/> WhatsApp message</a>}
+              {store.phone && <a className="followup-call" href={'tel:' + String(store.phone).replace(/[^\d+]/g, '')}><PhoneCall size={14}/> Call store</a>}
+            </div>
+          </article>;
+        })}
+      </div> : <div className="empty-state"><div className="empty-icon"><Store size={23}/></div><strong>{busy ? 'Checking purchase records…' : search ? 'No matching inactive stores' : 'No inactive stores found'}</strong><span>{busy ? 'Please wait while the latest invoices are checked.' : search ? 'Try another store name or phone number.' : 'All active stores have purchased within the last 30 days, or are not yet 30 days old.'}</span></div>}
+    </div>
+    <div className="rep-dashboard-note"><CheckCircle2 size={17}/><span>Inactive stores are checked daily. Notifications are sent to administrators and the Field Sales Supervisor assigned to each store. Opening-balance records and customer payments do not count as purchases.</span></div>
+  </div>;
+}
 
 function FollowUpCentre({ isAdmin, isReadOnly = false, setNotice }) {
   const [stores, setStores] = useState([]);
