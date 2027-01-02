@@ -1845,3 +1845,54 @@
     margin-top:2px;
   }
 }
+
+/* Outstanding Stores — keep the complete total amount visible inside its summary card. */
+.app-shell .outstanding-stores-workspace > .store-year-summary {
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:12px !important;
+}
+.app-shell .outstanding-stores-workspace .outstanding-total-card {
+  grid-column:1 / -1 !important;
+  min-width:0 !important;
+  overflow:visible !important;
+}
+.app-shell .outstanding-stores-workspace .outstanding-total-card > strong.overdue-full-amount {
+  display:block !important;
+  width:100% !important;
+  min-width:0 !important;
+  max-width:100% !important;
+  margin:8px 0 3px !important;
+  font-family:Manrope,'DM Sans',sans-serif !important;
+  font-size:clamp(15px,4.2vw,22px) !important;
+  font-weight:900 !important;
+  line-height:1.35 !important;
+  letter-spacing:-.035em !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  overflow-wrap:normal !important;
+  word-break:normal !important;
+  font-variant-numeric:tabular-nums;
+}
+.app-shell .outstanding-stores-workspace .outstanding-total-card > span,
+.app-shell .outstanding-stores-workspace .outstanding-total-card > small {
+  display:block;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+@media(max-width:760px) {
+  .app-shell .outstanding-stores-workspace > .store-year-summary {
+    grid-template-columns:1fr !important;
+    gap:9px !important;
+    margin-top:0 !important;
+  }
+  .app-shell .outstanding-stores-workspace .outstanding-total-card {
+    grid-column:1 !important;
+    padding:14px !important;
+  }
+  .app-shell .outstanding-stores-workspace .outstanding-total-card > strong.overdue-full-amount {
+    font-size:clamp(15px,4.5vw,19px) !important;
+    letter-spacing:-.04em !important;
+  }
+}
+
