@@ -855,3 +855,51 @@
     min-width:0 !important;
   }
 }
+
+/* Keep Store Financial Summary heading and year controls closely grouped. */
+.app-shell .store-financial-summary-workspace > .section-title {
+  align-items:center !important;
+  gap:8px 14px !important;
+  margin-bottom:10px !important;
+  padding-bottom:0 !important;
+}
+.app-shell .store-financial-summary-workspace > .section-title > div:first-child {
+  flex:1 1 260px !important;
+  margin:0 !important;
+}
+.app-shell .store-financial-summary-workspace > .section-title .store-financial-actions {
+  margin:0 !important;
+  padding:0 !important;
+  gap:7px !important;
+  align-items:flex-end !important;
+}
+.app-shell .store-financial-summary-workspace .store-financial-actions label {
+  margin:0 !important;
+}
+.app-shell .store-financial-summary-workspace > .store-year-summary {
+  margin-top:0 !important;
+}
+@media (max-width:760px) {
+  .app-shell .store-financial-summary-workspace > .section-title {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    gap:7px !important;
+    margin-bottom:9px !important;
+  }
+  .app-shell .store-financial-summary-workspace > .section-title > div:first-child {
+    flex:0 0 auto !important;
+  }
+  .app-shell .store-financial-summary-workspace > .section-title .store-financial-actions {
+    display:flex !important;
+    flex-direction:row !important;
+    flex-wrap:wrap !important;
+    justify-content:flex-start !important;
+    gap:7px !important;
+  }
+  .app-shell .store-financial-summary-workspace .store-financial-actions label {
+    flex:1 1 115px !important;
+    min-width:0 !important;
+  }
+}
+
