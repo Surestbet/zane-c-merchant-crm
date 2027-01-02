@@ -2409,7 +2409,7 @@ function FollowUpCentre({ isAdmin, isReadOnly = false, setNotice }) {
       <div className="form-footer"><button type="button" className="secondary-btn" onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="primary-small" disabled={busy}>{busy ? 'Saving…' : 'Save follow-up'}</button></div>
     </form>}
     <div className="panel followup-list-panel">
-      <div className="panel-heading"><div><h2>Follow-up tasks</h2><p>{isAdmin ? 'Team-wide follow-up records.' : 'Follow-ups you have scheduled for your assigned stores.'}</p></div><button className="secondary-btn" onClick={loadFollowups} disabled={busy}><Activity size={15}/> Refresh</button></div>
+      <div className="panel-heading"><div><h2>Follow-up tasks</h2><p>{isAdmin || isReadOnly ? 'Team-wide follow-up records.' : 'Follow-ups you have scheduled for your assigned stores.'}</p></div><button className="secondary-btn" onClick={loadFollowups} disabled={busy}><Activity size={15}/> Refresh</button></div>
       <div className="followup-toolbar">
         <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search store or task…"/></div>
         <select value={filter} onChange={e => setFilter(e.target.value)}><option value="pending">Pending</option><option value="completed">Completed</option><option value="past_due">Past due</option><option value="cancelled">Cancelled</option><option value="all">All tasks</option></select>
@@ -2569,9 +2569,9 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
     <div className="team-chat-members">
       <div className="team-chat-members-label">TEAM MEMBERS</div>
       <div className="team-chat-member-list">
-        {members.map(member => <div key={member.id} className="team-chat-member" title={member.role === 'admin' ? 'Administrator' : 'Sales representative'}>
+        {members.map(member => <div key={member.id} className="team-chat-member" title={member.role === 'admin' ? 'Administrator' : member.role === 'limited_admin' ? 'Limited Admin' : 'Sales representative'}>
           <span className="team-chat-avatar">{member.avatar_url ? <img src={member.avatar_url} alt=""/> : (member.full_name || 'U').slice(0,1).toUpperCase()}<i/></span>
-          <span><strong>{member.id === userId ? 'You' : member.full_name || 'Team member'}</strong><small>{member.id === userId ? 'Your account' : member.role === 'admin' ? 'Administrator' : 'Team member'}</small></span>
+          <span><strong>{member.id === userId ? 'You' : member.full_name || 'Team member'}</strong><small>{member.id === userId ? 'Your account' : member.role === 'admin' ? 'Administrator' : member.role === 'limited_admin' ? 'Limited Admin' : 'Team member'}</small></span>
         </div>)}
       </div>
     </div>
