@@ -1572,7 +1572,7 @@ function StoreFinancialSummary({ setNotice }) {
   }), { stores: 0, invoices: 0, sales: 0, collected: 0, outstanding: 0, overdue: 0 });
   const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
-  return <div className="stores-workspace">
+  return <div className="stores-workspace store-financial-summary-workspace">
     <div className="section-title">
       <div><h2>Store financial summary</h2><p>Monthly and annual purchases calculated from invoice supply dates.</p></div>
       <div className="store-financial-actions">
