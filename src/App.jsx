@@ -759,53 +759,63 @@ function CollectionsManager({ isAdmin, isLimitedAdmin, setNotice }) {
   const [selectedCollectionMonth, setSelectedCollectionMonth] = useState(currentLagosMonth);
 
   async function loadCollections() {
+    if (busy) return;
     setBusy(true);
-    const [paymentResult, storeResult, balanceResult] = await Promise.all([
-      supabase.from('collections')
-        .select('id,receipt_group,invoice_id,amount,payment_date,reference,method,notes,created_by,profiles!collections_created_by_fkey(full_name),sales_invoices(store_id,invoice_number,achievement,stores(id,store_name)))')
-        .order('payment_date', { ascending: false }),
-      supabase.from('stores').select('id,store_name').order('store_name'),
-      supabase.from('invoice_financial_report').select('store_id,outstanding')
-    ]);
-    if (storeResult.error) {
-      setStores([]);
-      setNotice('Could not load registered stores: ' + storeResult.error.message);
-    } else {
-      setStores(storeResult.data || []);
-    }
-    if (balanceResult.error) {
-      setStoreBalances({});
-      setNotice('Could not load store outstanding balances: ' + balanceResult.error.message);
-    } else {
-      const balances = {};
-      for (const item of (balanceResult.data || [])) {
-        balances[item.store_id] = (balances[item.store_id] || 0) + Number(item.outstanding || 0);
-      }
-      setStoreBalances(balances);
-    }
+    try {
+      const [paymentResult, storeResult, balanceResult] = await Promise.all([
+        supabase.from('collections')
+          .select('id,receipt_group,invoice_id,amount,payment_date,reference,method,notes,created_by,profiles!collections_created_by_fkey(full_name),sales_invoices(store_id,invoice_number,achievement,stores(id,store_name)))')
+          .order('payment_date', { ascending: false }),
+        supabase.from('stores').select('id,store_name').order('store_name'),
+        supabase.from('invoice_financial_report').select('store_id,outstanding')
+      ]);
 
-    if (paymentResult.error) {
-      setRows([]);
-      setNotice('Payment history could not be loaded: ' + paymentResult.error.message);
-    } else {
-      const grouped = new Map();
-      for (const payment of (paymentResult.data || [])) {
-        const key = payment.receipt_group || payment.id;
-        const storeId = payment.sales_invoices?.store_id || payment.sales_invoices?.stores?.id || '';
-        const storeName = payment.sales_invoices?.stores?.store_name || 'Store';
-        if (!grouped.has(key)) grouped.set(key, {
-          id: key, receipt_group: payment.receipt_group, store_id: storeId, store_name: storeName,
-          payment_date: payment.payment_date, method: payment.method, reference: payment.reference,
-          notes: payment.notes, created_by: payment.created_by, recorded_by: payment.profiles?.full_name || 'Unknown admin', amount: 0, invoice_names: [], allocation_ids: []
-        });
-        const group = grouped.get(key);
-        group.amount += Number(payment.amount || 0);
-        group.invoice_names.push(payment.sales_invoices?.invoice_number || 'Unnumbered invoice');
-        group.allocation_ids.push(payment.id);
+      const errors = [];
+      if (storeResult.error) {
+        errors.push('Stores: ' + storeResult.error.message);
+      } else {
+        setStores(storeResult.data || []);
       }
-      setRows(Array.from(grouped.values()).sort((a,b) => String(b.payment_date || '').localeCompare(String(a.payment_date || ''))));
+
+      if (balanceResult.error) {
+        errors.push('Balances: ' + balanceResult.error.message);
+      } else {
+        const balances = {};
+        for (const item of (balanceResult.data || [])) {
+          balances[item.store_id] = (balances[item.store_id] || 0) + Number(item.outstanding || 0);
+        }
+        setStoreBalances(balances);
+      }
+
+      if (paymentResult.error) {
+        errors.push('Payment history: ' + paymentResult.error.message);
+      } else {
+        const grouped = new Map();
+        for (const payment of (paymentResult.data || [])) {
+          const key = payment.receipt_group || payment.id;
+          const storeId = payment.sales_invoices?.store_id || payment.sales_invoices?.stores?.id || '';
+          const storeName = payment.sales_invoices?.stores?.store_name || 'Store';
+          if (!grouped.has(key)) grouped.set(key, {
+            id: key, receipt_group: payment.receipt_group, store_id: storeId, store_name: storeName,
+            payment_date: payment.payment_date, method: payment.method, reference: payment.reference,
+            notes: payment.notes, created_by: payment.created_by, recorded_by: payment.profiles?.full_name || 'Unknown admin', amount: 0, invoice_names: [], allocation_ids: []
+          });
+          const group = grouped.get(key);
+          group.amount += Number(payment.amount || 0);
+          group.invoice_names.push(payment.sales_invoices?.invoice_number || 'Unnumbered invoice');
+          group.allocation_ids.push(payment.id);
+        }
+        setRows(Array.from(grouped.values()).sort((a,b) => String(b.payment_date || '').localeCompare(String(a.payment_date || ''))));
+      }
+
+      setNotice(errors.length
+        ? 'Collections refreshed with some issues. ' + errors.join(' | ')
+        : 'Collections refreshed successfully.');
+    } catch (error) {
+      setNotice('Could not refresh collections: ' + (error?.message || 'Please check your connection and try again.'));
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   useEffect(() => { loadCollections(); }, []);
@@ -921,7 +931,7 @@ function CollectionsManager({ isAdmin, isLimitedAdmin, setNotice }) {
   return <div className="stores-workspace customer-collections-workspace">
     <div className="section-title">
       <div><h2>Customer collections</h2><p>{canRecord ? 'Record a payment using the store name. The CRM allocates it to the oldest unpaid invoices first.' : 'View payments recorded for your assigned stores.'}</p></div>
-      <div className="store-actions"><button className="secondary-btn" onClick={loadCollections}>Refresh</button>{canRecord && <button className="primary-small" onClick={startNew}><Plus size={15}/> Record payment</button>}</div>
+      <div className="store-actions"><button type="button" className="secondary-btn" onClick={loadCollections} disabled={busy} aria-busy={busy}><Activity size={16} className={busy ? "refreshing-icon" : ""}/>{busy ? "Refreshing…" : "Refresh"}</button>{canRecord && <button className="primary-small" onClick={startNew}><Plus size={15}/> Record payment</button>}</div>
     </div>
     {showForm && canRecord && <div className="panel collection-editor-panel">
       <form className="invoice-inline-edit-form" onSubmit={savePayment}>
