@@ -60,6 +60,56 @@ export default function App() {
   const [savingTarget, setSavingTarget] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
+  const [unreadTeamMessages, setUnreadTeamMessages] = useState(0);
+
+  function getTeamChatReadKey(userId) {
+    return 'zane-crm:team-chat-last-read:' + userId;
+  }
+
+  function markTeamChatRead(userId = session?.user?.id) {
+    if (!userId) return;
+    const readAt = new Date().toISOString();
+    try { window.localStorage.setItem(getTeamChatReadKey(userId), readAt); } catch { /* Read state remains active for this session. */ }
+    setUnreadTeamMessages(0);
+  }
+
+  async function refreshTeamChatUnread() {
+    const userId = session?.user?.id;
+    if (!userId || !profile?.active) return;
+    if (page === 'Team Chat') { markTeamChatRead(userId); return; }
+    let lastRead = '';
+    try { lastRead = window.localStorage.getItem(getTeamChatReadKey(userId)) || ''; } catch { /* Use the current session as the initial baseline. */ }
+    if (!lastRead) {
+      lastRead = new Date().toISOString();
+      try { window.localStorage.setItem(getTeamChatReadKey(userId), lastRead); } catch { /* Keep working without storage. */ }
+    }
+    const { count, error } = await supabase.from('team_messages').select('id', { count: 'exact', head: true }).neq('sender_id', userId).gt('created_at', lastRead);
+    if (!error) setUnreadTeamMessages(count || 0);
+  }
+
+  useEffect(() => {
+    if (!session?.user?.id || !profile?.active) { setUnreadTeamMessages(0); return; }
+    refreshTeamChatUnread();
+    const channel = supabase.channel('zane-team-chat-unread-' + session.user.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'team_messages' }, payload => {
+        if (payload.new?.sender_id === session.user.id) return;
+        if (page === 'Team Chat') markTeamChatRead(session.user.id);
+        else refreshTeamChatUnread();
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [session?.user?.id, profile?.active, page]);
+
+  useEffect(() => {
+    if (!('setAppBadge' in navigator) && !('clearAppBadge' in navigator)) return;
+    const updateIconBadge = async () => {
+      try {
+        if (unreadTeamMessages > 0 && 'setAppBadge' in navigator) await navigator.setAppBadge(unreadTeamMessages);
+        else if ('clearAppBadge' in navigator) await navigator.clearAppBadge();
+      } catch { /* The browser or device may not support app icon badges. */ }
+    };
+    updateIconBadge();
+  }, [unreadTeamMessages]);
   const [darkMode, setDarkMode] = useState(() => {
     try { return window.localStorage.getItem('zane-crm:theme') === 'dark'; } catch { return false; }
   });
@@ -373,7 +423,7 @@ export default function App() {
       <aside className={mobileMenu ? 'sidebar open' : 'sidebar'}>
         <div className="brand sidebar-z-brand"><div className="sidebar-z-lockup"><div className="z-loading-logo sidebar-z-logo"><span>Z</span></div><div className="sidebar-z-copy"><div className="z-loading-brand sidebar-z-brand-text">ZANE C</div><div className="z-loading-subtitle sidebar-z-subtitle">MERCHANT ENTERPRISE</div></div></div><button className="close-menu" onClick={() => setMobileMenu(false)} aria-label="Close menu"><X size={20}/></button></div>
         <div className="workspace-label">WORKSPACE</div>
-        <nav>{navItems.filter(([label]) => isAdmin || (isLimitedAdmin ? limitedAdminPages.includes(label) : !['FSS Team','User & Access Management','FSS Activity & Visits','Excel Import','Monthly Report'].includes(label))).map(([label, Icon]) => <button key={label} className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(label); setMobileMenu(false); }}><Icon size={18}/><span>{label}</span></button>)}</nav>
+        <nav>{navItems.filter(([label]) => isAdmin || (isLimitedAdmin ? limitedAdminPages.includes(label) : !['FSS Team','User & Access Management','FSS Activity & Visits','Excel Import','Monthly Report'].includes(label))).map(([label, Icon]) => <button key={label} className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => { if (label === 'Team Chat') markTeamChatRead(); setPage(label); setMobileMenu(false); }}><Icon size={18}/><span>{label}</span>{label === 'Team Chat' && unreadTeamMessages > 0 && <span className="nav-unread-badge" aria-label={unreadTeamMessages + ' unread messages'}>{unreadTeamMessages > 99 ? '99+' : unreadTeamMessages}</span>}</button>)}</nav>
         <div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{(profile.full_name || 'U').slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{profile.full_name || profile.email}</strong><span>{isAdmin ? 'Administrator' : isLimitedAdmin ? 'Sector Admin' : 'Field Sales Supervisor (FSS)'}</span></div><button title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
       </aside>
       {mobileMenu && <button className="scrim" onClick={() => setMobileMenu(false)} aria-label="Close menu"/>}
