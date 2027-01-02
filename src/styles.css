@@ -1549,3 +1549,14 @@
     word-break:normal !important;
   }
 }
+
+
+/* Store Financial Summary — match the year label to monthly labels and emphasise the total. */
+.app-shell .store-financial-summary-workspace .store-year-total-card > span {
+  font-size:12px !important;
+  font-weight:700 !important;
+  line-height:1.45 !important;
+}
+.app-shell .store-financial-summary-workspace .store-year-total-card > strong {
+  font-weight:900 !important;
+}
