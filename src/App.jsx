@@ -2031,7 +2031,7 @@ function RepresentativesManager({ setNotice }) {
     .map(item => ({ ...item, store: stores.find(store => store.id === item.store_id) }))
     .sort((a, b) => String(a.store?.store_name || '').localeCompare(String(b.store?.store_name || '')));
 
-  return <div className="stores-workspace">
+  return <div className="stores-workspace sales-representative-directory-workspace">
     <div className="section-title">
       <div><h2>Sales representative directory</h2><p>Manage team profiles and control which stores each representative can access.</p></div>
       <button className="secondary-btn" onClick={loadData} disabled={busy}><Activity size={16}/> {busy ? 'Refreshing…' : 'Refresh'}</button>
