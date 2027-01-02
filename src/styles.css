@@ -1750,3 +1750,66 @@
   .user-access-stat-card { min-height:106px; padding:13px; }
   .user-access-stat-card strong { font-size:23px; }
 }
+
+
+/* Overdue Stores: keep every digit of the total visible without shrinking or truncating it. */
+.app-shell .overdue-stores-workspace > .store-year-summary {
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:12px !important;
+}
+.app-shell .overdue-stores-workspace .overdue-total-card {
+  grid-column:1 / -1;
+  min-width:0;
+  overflow-x:auto;
+  overscroll-behavior-x:contain;
+}
+.app-shell .overdue-stores-workspace .overdue-full-amount {
+  display:block !important;
+  width:max-content !important;
+  min-width:max-content !important;
+  max-width:none !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  overflow-wrap:normal !important;
+  word-break:normal !important;
+  font-size:clamp(20px,3.8vw,28px) !important;
+  line-height:1.35 !important;
+  font-variant-numeric:tabular-nums;
+}
+.app-shell .overdue-stores-workspace > .section-title {
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:8px 12px !important;
+  margin:8px 0 12px !important;
+}
+.app-shell .overdue-stores-workspace > .section-title > div:first-child {
+  flex:1 1 auto;
+  min-width:0;
+}
+.app-shell .overdue-stores-workspace > .section-title > button {
+  flex:0 0 auto;
+  margin:0 !important;
+  white-space:nowrap;
+}
+@media(max-width:760px) {
+  .app-shell .overdue-stores-workspace > .section-title {
+    flex-direction:row !important;
+    align-items:center !important;
+    gap:8px !important;
+    margin:6px 0 11px !important;
+  }
+  .app-shell .overdue-stores-workspace > .section-title h2 {
+    font-size:17px;
+  }
+  .app-shell .overdue-stores-workspace > .section-title p {
+    margin-top:2px;
+  }
+  .app-shell .overdue-stores-workspace > .store-year-summary {
+    grid-template-columns:1fr !important;
+    gap:9px !important;
+    margin-top:0 !important;
+  }
+  .app-shell .overdue-stores-workspace .overdue-total-card {
+    grid-column:1;
+  }
+}
