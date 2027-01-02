@@ -1,14 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 <defs>
  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#062719"/><stop offset=".5" stop-color="#087b32"/><stop offset="1" stop-color="#031b12"/></linearGradient>
- <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3a6"/><stop offset=".5" stop-color="#d8a832"/><stop offset="1" stop-color="#fff0a0"/></linearGradient>
- <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#aab9bf"/><stop offset="1" stop-color="#f8ffff"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff5a0"/><stop offset=".28" stop-color="#ffdc35"/><stop offset=".62" stop-color="#d28a00"/><stop offset="1" stop-color="#fff078"/></linearGradient>
+ <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#d5dce1"/><stop offset="1" stop-color="#78838a"/></linearGradient>
+ <radialGradient id="globe" cx=".35" cy=".28" r=".8"><stop stop-color="#8dff48"/><stop offset=".5" stop-color="#18b82b"/><stop offset="1" stop-color="#00501c"/></radialGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="4"/><feOffset dy="3"/><feComponentTransfer><feFuncA type="linear" slope=".45"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>
 <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-<circle cx="256" cy="256" r="194" fill="none" stroke="#55d878" stroke-width="5" opacity=".7"/>
-<path d="M95 316c82 75 213 57 306-70" fill="none" stroke="url(#gold)" stroke-width="21" stroke-linecap="round"/>
-<path d="M379 228l44-21-9 50" fill="none" stroke="url(#gold)" stroke-width="17" stroke-linejoin="round"/>
-<path d="M122 146h268v55L230 345h160v-55H278v-51h112v-55H122z" fill="url(#silver)" stroke="url(#gold)" stroke-width="11" stroke-linejoin="round"/>
-<g fill="url(#gold)"><rect x="314" y="250" width="17" height="25" rx="3"/><rect x="340" y="232" width="17" height="43" rx="3"/><rect x="366" y="212" width="17" height="63" rx="3"/></g>
-<rect x="14" y="14" width="484" height="484" rx="102" fill="none" stroke="url(#gold)" stroke-width="8"/>
+<g transform="translate(12.25 1) scale(1.25)" filter="url(#shadow)">
+ <circle cx="195" cy="204" r="166" fill="url(#globe)" stroke="url(#gold)" stroke-width="8"/>
+ <path d="M75 132q48-75 114-66 32 8 44 43l-32 23-6 39-41 19-17 53-39-15-16-53-37-15ZM224 265l37-36 37 10 24 48-40 46-48-18Z" fill="#70e53a" opacity=".9"/>
+ <path d="M195 39c-49 43-73 99-73 165s24 122 73 165M195 39c49 43 73 99 73 165s-24 122-73 165M32 204h326" fill="none" stroke="#c5ff9b" stroke-width="3" opacity=".55"/>
+ <path d="M70 282Q165 370 329 92" fill="none" stroke="url(#gold)" stroke-width="18" stroke-linecap="round"/>
+ <path d="M294 105l50-47-5 72" fill="url(#gold)" stroke="#fff1a0" stroke-width="5" stroke-linejoin="round"/>
+ <path d="M111 98h190l-3 40-114 119h120v-47h-79l73-77H111Z" fill="url(#silver)" stroke="url(#gold)" stroke-width="9" stroke-linejoin="round"/>
+ <path d="M246 281h19v-39h-19zm32 0h19v-58h-19zm32 0h19v-81h-19z" fill="url(#gold)"/>
+ <path d="M320 297h46l-10 48h-31l-11-40h-13" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle cx="332" cy="357" r="8" fill="#fff"/><circle cx="359" cy="357" r="8" fill="#fff"/>
+</g>
+<rect x="8" y="8" width="496" height="496" rx="108" fill="none" stroke="url(#gold)" stroke-width="8"/>
 </svg>
