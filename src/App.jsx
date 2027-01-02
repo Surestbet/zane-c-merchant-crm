@@ -2366,25 +2366,29 @@ function FollowUpCentre({ isAdmin, setNotice }) {
     return phone ? 'tel:' + phone : '';
   }
 
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+  const isPastDue = item => item.status === 'pending' && item.due_date < today;
   const visible = followups.filter(item => {
-    const matchesStatus = filter === 'all' || item.status === filter;
+    const matchesStatus = filter === 'all' ||
+      (filter === 'pending' ? item.status === 'pending' && !isPastDue(item) :
+       filter === 'past_due' ? isPastDue(item) : item.status === filter);
     const storeName = item.stores?.store_name || '';
     const matchesSearch = [storeName, item.follow_up_type, item.notes].some(value => String(value || '').toLowerCase().includes(search.toLowerCase()));
     return matchesStatus && matchesSearch;
   });
-  const pendingCount = followups.filter(item => item.status === 'pending').length;
+  const pendingCount = followups.filter(item => item.status === 'pending' && !isPastDue(item)).length;
   const completedCount = followups.filter(item => item.status === 'completed').length;
-  const overdueCount = followups.filter(item => item.status === 'pending' && item.due_date < new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' })).length;
+  const overdueCount = followups.filter(isPastDue).length;
 
   return <div className="followup-workspace">
     <div className="followup-hero">
       <div><span className="followup-eyebrow">CUSTOMER RELATIONSHIP MANAGEMENT</span><h2>Follow-up centre</h2><p>Keep payment, order and relationship follow-ups organised.</p></div>
       <button className="followup-add" onClick={() => setShowForm(v => !v)}><Plus size={16}/> Schedule follow-up</button>
     </div>
-    <div className="followup-stats">
-      <div><span>Pending</span><strong>{pendingCount}</strong></div>
-      <div><span>Completed</span><strong>{completedCount}</strong></div>
-      <div className="followup-stat-alert"><span>Past due</span><strong>{overdueCount}</strong></div>
+    <div className="followup-stats" aria-label="Follow-up status filters">
+      <button type="button" className={'followup-stat-card' + (filter === 'pending' ? ' active' : '')} aria-pressed={filter === 'pending'} onClick={() => setFilter('pending')}><span>Pending</span><strong>{pendingCount}</strong><small>View pending tasks</small></button>
+      <button type="button" className={'followup-stat-card' + (filter === 'completed' ? ' active' : '')} aria-pressed={filter === 'completed'} onClick={() => setFilter('completed')}><span>Completed</span><strong>{completedCount}</strong><small>View completed tasks</small></button>
+      <button type="button" className={'followup-stat-card followup-stat-alert' + (filter === 'past_due' ? ' active' : '')} aria-pressed={filter === 'past_due'} onClick={() => setFilter('past_due')}><span>Past due</span><strong>{overdueCount}</strong><small>View overdue tasks</small></button>
     </div>
     {showForm && <form className="panel followup-form" onSubmit={saveFollowup}>
       <div className="panel-heading"><div><h2>Schedule a follow-up</h2><p>Choose the store and the reason for contacting them.</p></div><button type="button" className="icon-btn" onClick={() => setShowForm(false)}><X size={18}/></button></div>
@@ -2400,7 +2404,7 @@ function FollowUpCentre({ isAdmin, setNotice }) {
       <div className="panel-heading"><div><h2>Follow-up tasks</h2><p>{isAdmin ? 'Team-wide follow-up records.' : 'Follow-ups you have scheduled for your assigned stores.'}</p></div><button className="secondary-btn" onClick={loadFollowups} disabled={busy}><Activity size={15}/> Refresh</button></div>
       <div className="followup-toolbar">
         <div className="store-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search store or task…"/></div>
-        <select value={filter} onChange={e => setFilter(e.target.value)}><option value="pending">Pending</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="all">All tasks</option></select>
+        <select value={filter} onChange={e => setFilter(e.target.value)}><option value="pending">Pending</option><option value="completed">Completed</option><option value="past_due">Past due</option><option value="cancelled">Cancelled</option><option value="all">All tasks</option></select>
       </div>
       {visible.length ? <div className="followup-cards">{visible.map(item => {
         const store = stores.find(row => row.id === item.store_id) || item.stores || {};
