@@ -1250,7 +1250,7 @@ function OverdueStoresDirectory({ setNotice, onOpenStatement }) {
       <button className="secondary-btn" type="button" onClick={loadOverdueStores} disabled={busy}><Activity size={16}/>{busy ? 'Refreshing…' : 'Refresh'}</button>
     </div>
     <div className="store-year-summary">
-      <div className="store-year-total-card"><span>Total overdue balance</span><strong>{moneyExact(totalOverdue)}</strong><small>{filtered.length} stores matching this list</small></div>
+      <div className="store-year-total-card overdue-total-card"><span>Total overdue balance</span><strong style={{ display: "block", width: "100%", minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "normal", fontSize: "clamp(1rem, 4.5vw, 1.55rem)", lineHeight: 1.25, fontVariantNumeric: "tabular-nums" }}>{moneyExact(totalOverdue)}</strong><small>{filtered.length} stores matching this list</small></div>
       <div><span>Stores overdue</span><strong>{filtered.length}</strong><small>Only stores with overdue balances</small></div>
     </div>
     <div className="panel">
