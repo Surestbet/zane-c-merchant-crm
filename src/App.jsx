@@ -1621,7 +1621,7 @@ function RepresentativePerformance({ setNotice }) {
     setBusy(true);
     setNotice('');
     const [repResult, storeResult, assignmentResult, invoiceResult] = await Promise.all([
-      supabase.from('profiles').select('id,full_name,email,phone,active').eq('role', 'representative').order('full_name'),
+      supabase.from('profiles').select('id,full_name,active').eq('role', 'representative').eq('active', true).is('deleted_at', null).order('full_name'),
       supabase.from('stores').select('id,store_name,city,lga,state,active').order('store_name'),
       supabase.from('store_assignments').select('id,store_id,representative_id,active').eq('active', true),
       supabase.from('invoice_financial_report').select('store_id,target,invoice_amount,total_collected,outstanding,overdue_amount,days_overdue')
@@ -1686,7 +1686,7 @@ function RepresentativePerformance({ setNotice }) {
   }, [reps, stores, assignments, invoices]);
 
   const filtered = performance.filter(rep =>
-    [rep.full_name, rep.email, rep.phone].some(value => String(value || '').toLowerCase().includes(search.toLowerCase())) ||
+    String(rep.full_name || '').toLowerCase().includes(search.toLowerCase()) ||
     rep.assigned.some(item => [item.store?.store_name, item.store?.city, item.store?.lga].some(value => String(value || '').toLowerCase().includes(search.toLowerCase())))
   );
   const totals = filtered.reduce((sum, rep) => ({
@@ -2117,7 +2117,7 @@ function RepresentativeActivityReport({ setNotice }) {
     setBusy(true);
     setNotice('');
     const [repResult, storeResult, activityResult, visitResult, followupResult] = await Promise.all([
-      supabase.from('profiles').select('id,full_name,email,phone,active').eq('role', 'representative').order('full_name'),
+      supabase.from('profiles').select('id,full_name,active').eq('role', 'representative').eq('active', true).is('deleted_at', null).order('full_name'),
       supabase.from('stores').select('id,store_name,city,lga,state').order('store_name'),
       supabase.from('activities').select('id,store_id,representative_id,activity_type,message,outcome,next_follow_up,created_at').order('created_at', { ascending: false }),
       supabase.from('store_visits').select('id,store_id,representative_id,latitude,longitude,visit_time,notes,outcome').order('visit_time', { ascending: false }),
@@ -2168,7 +2168,7 @@ function RepresentativeActivityReport({ setNotice }) {
   }, [reps, stores, activities, visits, followups]);
 
   const filtered = report.filter(rep =>
-    [rep.full_name, rep.email, rep.phone].some(value => String(value || '').toLowerCase().includes(search.toLowerCase())) ||
+    String(rep.full_name || '').toLowerCase().includes(search.toLowerCase()) ||
     [...rep.repActivities, ...rep.repVisits, ...rep.repFollowups].some(row => {
       const store = stores.find(item => item.id === row.store_id);
       return [store?.store_name, store?.city, store?.lga, row.activity_type, row.message, row.notes, row.customer_response, row.commitment]
@@ -2211,7 +2211,7 @@ function RepresentativeActivityReport({ setNotice }) {
         {filtered.map(rep => <section className="activity-rep-card" key={rep.id}>
           <div className="activity-rep-head">
             <div className="activity-rep-avatar">{(rep.full_name || 'R').trim().slice(0,1).toUpperCase()}</div>
-            <div className="activity-rep-name"><strong>{rep.full_name || 'Unnamed representative'}</strong><span>{rep.email || rep.phone || 'Sales representative'} · {rep.active === false ? 'Inactive' : 'Active'}</span></div>
+            <div className="activity-rep-name"><strong>{rep.full_name || 'Unnamed representative'}</strong><span>Active sales representative</span></div>
             <div className="activity-last-seen"><small>Latest recorded activity</small><strong>{rep.latest ? dateText(rep.latest.date) : 'No activity yet'}</strong></div>
           </div>
           <div className="activity-rep-metrics">
