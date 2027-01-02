@@ -1594,3 +1594,26 @@
   font-weight:750;
 }
 .stat-card-hint span { font-size:15px; line-height:1; }
+
+/* Representative Performance — keep the heading and refresh control close together. */
+.app-shell .rep-dashboard > .rep-dashboard-head {
+  justify-content:flex-start !important;
+  align-items:center !important;
+  column-gap:12px !important;
+  row-gap:8px !important;
+}
+.app-shell .rep-dashboard > .rep-dashboard-head > div:first-child {
+  flex:0 1 auto !important;
+  width:fit-content !important;
+  max-width:100% !important;
+}
+.app-shell .rep-dashboard > .rep-dashboard-head > .rep-refresh {
+  flex:0 0 auto !important;
+  margin-left:0 !important;
+}
+@media(max-width:760px) {
+  .app-shell .rep-dashboard > .rep-dashboard-head {
+    align-items:flex-start !important;
+    gap:6px !important;
+  }
+}
