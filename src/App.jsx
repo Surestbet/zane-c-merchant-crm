@@ -38,6 +38,7 @@ export default function App() {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const avatarInputRef = useRef(null);
   const [page, setPage] = useState('Overview');
+  const [statementStoreId, setStatementStoreId] = useState('');
   const [mobileMenu, setMobileMenu] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState('');
@@ -447,7 +448,7 @@ export default function App() {
               <button type="button" className="notification-later" onClick={() => setShowNotificationPrompt(false)}>Not now</button>
             </div>
           </div>}
-          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} refreshing={refreshingDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget} onNavigate={nextPage => { setPage(nextPage); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Monthly Report' && (isAdmin || isLimitedAdmin) ? <MonthlyReport isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Overdue Stores' ? <OverdueStoresDirectory setNotice={setNotice} onOpenStatement={() => { setPage('Store Account Statement'); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'FSS Team' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'FSS Performance' ? (isAdmin || isLimitedAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'FSS Activity & Visits' && isAdmin ? <div className="representative-activity-visits-workspace"><RepresentativeActivityReport setNotice={setNotice}/></div> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} isReadOnly={isLimitedAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' ? <AppSettings isAdmin={isAdmin} userId={session.user.id} darkMode={darkMode} setDarkMode={setDarkMode} enablePushNotifications={enablePushNotifications} pushBusy={pushBusy} setNotice={setNotice}/> : page === 'User & Access Management' && isAdmin ? <UserAccessManagement currentUserId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
+          {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} refreshing={refreshingDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget} onNavigate={nextPage => { setPage(nextPage); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Monthly Report' && (isAdmin || isLimitedAdmin) ? <MonthlyReport isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} isLimitedAdmin={isLimitedAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Overdue Stores' ? <OverdueStoresDirectory setNotice={setNotice} onOpenStatement={storeId => { setStatementStoreId(storeId); setPage('Store Account Statement'); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/> : page === 'Store Account Statement' ? <StoreAccountStatement key={statementStoreId || 'default'} isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice} initialStoreId={statementStoreId}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'FSS Team' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'FSS Performance' ? (isAdmin || isLimitedAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'FSS Activity & Visits' && isAdmin ? <div className="representative-activity-visits-workspace"><RepresentativeActivityReport setNotice={setNotice}/></div> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} isReadOnly={isLimitedAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' ? <AppSettings isAdmin={isAdmin} userId={session.user.id} darkMode={darkMode} setDarkMode={setDarkMode} enablePushNotifications={enablePushNotifications} pushBusy={pushBusy} setNotice={setNotice}/> : page === 'User & Access Management' && isAdmin ? <UserAccessManagement currentUserId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
   );
@@ -1257,18 +1258,18 @@ function OverdueStoresDirectory({ setNotice, onOpenStatement }) {
       <div className="panel-heading"><div><h2>Overdue account directory</h2><p>Balances are calculated from invoice-linked payments and due dates.</p></div><span className="table-count">{filtered.length} stores</span></div>
       <div className="store-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search store, city or LGA…"/></div>
       {busy ? <div className="empty-state"><strong>Loading overdue stores…</strong></div> : filtered.length ? <div className="table-scroll"><table><thead><tr><th>Store</th><th>Location</th><th className="right">Outstanding</th><th className="right">Overdue balance</th><th>Action</th></tr></thead><tbody>
-        {filtered.map(store => <tr key={store.id}><td><strong>{store.store_name}</strong>{store.phone ? <><br/><small>{store.phone}</small></> : null}</td><td>{[store.city, store.lga, store.state].filter(Boolean).join(', ') || '—'}</td><td className="right">{moneyExact(store.outstanding)}</td><td className="right amount">{moneyExact(store.overdue)}</td><td><button type="button" className="table-link-button" onClick={onOpenStatement}>Open statement</button></td></tr>)}
+        {filtered.map(store => <tr key={store.id}><td><strong>{store.store_name}</strong>{store.phone ? <><br/><small>{store.phone}</small></> : null}</td><td>{[store.city, store.lga, store.state].filter(Boolean).join(', ') || '—'}</td><td className="right">{moneyExact(store.outstanding)}</td><td className="right amount">{moneyExact(store.overdue)}</td><td><button type="button" className="table-link-button" onClick={() => onOpenStatement(store.id)}>Open statement</button></td></tr>)}
       </tbody></table></div> : <div className="empty-state"><AlertCircle size={22}/><strong>{search ? 'No matching overdue stores' : 'No stores with overdue balances'}</strong><span>{search ? 'Try another search.' : 'All recorded invoice balances are either paid or not yet overdue.'}</span></div>}
     </div>
   </div>;
 }
 
-function StoreAccountStatement({ isAdmin, userId, setNotice }) {
+function StoreAccountStatement({ isAdmin, userId, setNotice, initialStoreId = '' }) {
   const lagosToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
   const currentYear = Number(lagosToday.slice(0, 4));
   const currentMonth = lagosToday.slice(0, 7);
   const [stores, setStores] = useState([]);
-  const [selectedStoreId, setSelectedStoreId] = useState('');
+  const [selectedStoreId, setSelectedStoreId] = useState(initialStoreId);
   const [storeSearch, setStoreSearch] = useState('');
   const [invoices, setInvoices] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -1288,8 +1289,9 @@ function StoreAccountStatement({ isAdmin, userId, setNotice }) {
     else {
       const available = data || [];
       setStores(available);
-      if (!selectedStoreId && available.length) setSelectedStoreId(available[0].id);
-      if (selectedStoreId && !available.some(store => store.id === selectedStoreId)) setSelectedStoreId('');
+      if (initialStoreId && available.some(store => store.id === initialStoreId)) setSelectedStoreId(initialStoreId);
+      else if (!selectedStoreId && available.length) setSelectedStoreId(available[0].id);
+      else if (selectedStoreId && !available.some(store => store.id === selectedStoreId)) setSelectedStoreId(available[0]?.id || '');
     }
     setBusy(false);
   }
