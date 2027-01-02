@@ -40,7 +40,7 @@ Deno.serve(async (req: Request) => {
     const phone = String(body.phone ?? "").trim();
     const address = String(body.address ?? "").trim();
     const position = String(body.position ?? "").trim();
-    const role = body.role === "admin" ? "admin" : "representative";
+    const role = body.role === "admin" ? "admin" : body.role === "limited_admin" ? "limited_admin" : "representative";
 
     if (!fullName || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return json({ error: "Enter the user's full name and a valid email address." }, 400);
