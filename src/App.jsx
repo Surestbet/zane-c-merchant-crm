@@ -1881,7 +1881,7 @@ function MyRepresentativePerformance({ userId, profile, setNotice }) {
     <div className="rep-dashboard-head">
       <div>
         <div className="rep-eyebrow">YOUR SALES RESULTS</div>
-        <h2>My Representative Performance</h2>
+        <h2>KPI</h2>
         <p>Welcome, {profile.full_name || 'Field Sales Supervisor (FSS)'}. Track results from the stores assigned to you.</p>
       </div>
       <button className="rep-refresh" onClick={loadPerformance} disabled={busy}><Activity size={16}/>{busy ? 'Updating…' : 'Refresh data'}</button>
