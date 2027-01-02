@@ -1749,7 +1749,7 @@ function RepresentativePerformance({ setNotice }) {
           <div className="rep-person-head">
             <div className="rep-person-identity">
               <div className="rep-person-avatar">{(rep.full_name || 'R').trim().slice(0,1).toUpperCase()}</div>
-              <div><h4>{rep.full_name || 'Unnamed representative'}</h4><p>{rep.email || rep.phone || 'Sales representative'} <span className={rep.active === false ? 'rep-status inactive' : 'rep-status'}>{rep.active === false ? 'Inactive' : 'Active'}</span></p></div>
+              <div><h4>{rep.full_name || 'Unnamed representative'}</h4><p><span className={rep.active === false ? 'rep-status inactive' : 'rep-status'}>{rep.active === false ? 'Inactive' : 'Active'}</span></p></div>
             </div>
             <div className="rep-assigned-count"><strong>{rep.assigned.length}</strong><span>Assigned stores</span></div>
           </div>
