@@ -1560,3 +1560,37 @@
 .app-shell .store-financial-summary-workspace .store-year-total-card > strong {
   font-weight:900 !important;
 }
+
+
+/* Overview summary cards are full-card navigation shortcuts */
+.stats-grid .stat-card-clickable {
+  width:100%;
+  display:block;
+  text-align:left;
+  font:inherit;
+  color:var(--text);
+  cursor:pointer;
+  transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.stats-grid .stat-card-clickable:hover {
+  transform:translateY(-2px);
+  border-color:var(--green);
+  box-shadow:0 8px 22px rgba(23,107,69,.12);
+}
+.stats-grid .stat-card-clickable:focus-visible {
+  outline:3px solid var(--gold);
+  outline-offset:3px;
+}
+.stat-card-hint {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-top:10px;
+  padding-top:8px;
+  border-top:1px solid var(--border);
+  color:var(--green);
+  font-size:10px;
+  font-weight:750;
+}
+.stat-card-hint span { font-size:15px; line-height:1; }
