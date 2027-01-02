@@ -1244,13 +1244,13 @@ function OverdueStoresDirectory({ setNotice, onOpenStatement }) {
     .some(value => String(value || '').toLowerCase().includes(search.toLowerCase())));
   const totalOverdue = filtered.reduce((sum, store) => sum + store.overdue, 0);
 
-  return <div className="stores-workspace">
+  return <div className="stores-workspace overdue-stores-workspace">
     <div className="section-title">
       <div><h2>Overdue Stores</h2><p>Stores with unpaid invoice balances past their original due dates.</p></div>
       <button className="secondary-btn" type="button" onClick={loadOverdueStores} disabled={busy}><Activity size={16}/>{busy ? 'Refreshing…' : 'Refresh'}</button>
     </div>
     <div className="store-year-summary">
-      <div className="store-year-total-card overdue-total-card"><span>Total overdue balance</span><strong style={{ display: "block", width: "100%", minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "normal", fontSize: "clamp(1rem, 4.5vw, 1.55rem)", lineHeight: 1.25, fontVariantNumeric: "tabular-nums" }}>{moneyExact(totalOverdue)}</strong><small>{filtered.length} stores matching this list</small></div>
+      <div className="store-year-total-card overdue-total-card"><span>Total overdue balance</span><strong className="overdue-full-amount">{moneyExact(totalOverdue)}</strong><small>{filtered.length} stores matching this list</small></div>
       <div><span>Stores overdue</span><strong>{filtered.length}</strong><small>Only stores with overdue balances</small></div>
     </div>
     <div className="panel">
