@@ -1896,3 +1896,33 @@
   }
 }
 
+
+
+/* Collections — keep each Amount received figure fully readable in both payment tables. */
+.app-shell .customer-collections-workspace .table-scroll td.amount,
+.app-shell .customer-collections-workspace .table-scroll td.right.amount {
+  display:table-cell !important;
+  width:1% !important;
+  min-width:145px !important;
+  max-width:none !important;
+  margin:0 !important;
+  padding:12px 14px !important;
+  font-family:Manrope,'DM Sans',sans-serif !important;
+  font-size:12px !important;
+  font-weight:800 !important;
+  line-height:1.4 !important;
+  letter-spacing:normal !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  overflow-wrap:normal !important;
+  word-break:normal !important;
+  font-variant-numeric:tabular-nums;
+  text-align:right !important;
+}
+.app-shell .customer-collections-workspace .table-scroll th.right {
+  min-width:145px !important;
+  white-space:nowrap !important;
+}
+.app-shell .customer-collections-workspace .table-scroll table {
+  min-width:900px;
+}
