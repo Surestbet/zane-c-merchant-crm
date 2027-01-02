@@ -2559,8 +2559,21 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages.length]);
 
+  function displayMessageText(value) {
+    return String(value || '').replace(/@\[((?:[^\]]+))\]\([0-9a-f-]{36}\)/gi, '@$1');
+  }
+
+  function encodeMessageText(value) {
+    let encoded = value;
+    [...members].sort((a, b) => (b.full_name || '').length - (a.full_name || '').length).forEach(member => {
+      const name = member.full_name || 'Team member';
+      encoded = encoded.split('@' + name).join('@[' + name + '](' + member.id + ')');
+    });
+    return encoded;
+  }
+
   function updateDraft(value) {
-    setDraft(value);
+    setDraft(encodeMessageText(value));
     const cursor = messageInputRef.current?.selectionStart ?? value.length;
     const match = value.slice(0, cursor).match(/(?:^|\s)@([^\s@]*)$/);
     setMentionQuery(match ? match[1].toLowerCase() : null);
@@ -2568,13 +2581,14 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
 
   function insertMention(member) {
     const input = messageInputRef.current;
-    const cursor = input?.selectionStart ?? draft.length;
-    const before = draft.slice(0, cursor);
+    const visibleDraft = displayMessageText(draft);
+    const cursor = input?.selectionStart ?? visibleDraft.length;
+    const before = visibleDraft.slice(0, cursor);
     const match = before.match(/(?:^|\s)@([^\s@]*)$/);
     const start = match ? cursor - match[1].length - 1 : cursor;
-    const token = '@[' + (member.full_name || 'Team member') + '](' + member.id + ') ';
-    const next = draft.slice(0, start) + token + draft.slice(cursor);
-    setDraft(next);
+    const token = '@' + (member.full_name || 'Team member') + ' ';
+    const next = visibleDraft.slice(0, start) + token + visibleDraft.slice(cursor);
+    setDraft(encodeMessageText(next));
     setMentionQuery(null);
     requestAnimationFrame(() => { input?.focus(); const nextCursor = start + token.length; input?.setSelectionRange(nextCursor, nextCursor); });
   }
@@ -2672,7 +2686,7 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
           {!mine && <span className="team-chat-message-avatar">{sender?.avatar_url ? <img src={sender.avatar_url} alt=""/> : (sender?.full_name || 'T').slice(0,1).toUpperCase()}</span>}
           <article className="team-chat-bubble">
             {!mine && <div className="team-chat-sender">{sender?.full_name || 'Team member'}</div>}
-            {parent && <div className="team-chat-reply-quote"><strong>{parentSender?.full_name || 'Team member'}</strong><span>{parent.message || parent.attachment_name || 'Attachment'}</span></div>}
+            {parent && <div className="team-chat-reply-quote"><strong>{parentSender?.full_name || 'Team member'}</strong><span>{parent.message ? renderMessageText(parent.message, false) : parent.attachment_name || 'Attachment'}</span></div>}
             {message.message && <div className="team-chat-message-text">{renderMessageText(message.message, mine)}</div>}
             {message.attachment_path && <button type="button" className="team-chat-attachment" onClick={() => openAttachment(message)}><FileText size={17}/><span>{message.attachment_name || 'Open attachment'}</span></button>}
             <footer><time title={formatDay(message.created_at)}>{formatTime(message.created_at)}{message.edited_at ? ' · edited' : ''}</time>{!readOnly && <><button type="button" onClick={() => { setReplyTo(message); setEditingMessageId(null); messageInputRef.current?.focus(); }}>Reply</button>{mine && <><button type="button" onClick={() => startEditing(message)}>Edit</button><button type="button" onClick={() => deleteMessage(message)}>Delete</button></>}</>}</footer>
@@ -2684,12 +2698,12 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
     {!readOnly && <form className="team-chat-composer" onSubmit={sendMessage}>
       <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain" hidden onChange={event => setFile(event.target.files?.[0] || null)}/>
       {editingMessageId && <div className="team-chat-replying"><span><strong>Editing your message</strong><small>Changes will be visible to everyone.</small></span><button type="button" onClick={() => { setEditingMessageId(null); setDraft(''); }} aria-label="Cancel edit"><X size={17}/></button></div>}
-      {replyTo && <div className="team-chat-replying"><span><strong>Replying to {memberById[replyTo.sender_id]?.full_name || 'team member'}</strong><small>{replyTo.message || replyTo.attachment_name || 'Attachment'}</small></span><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={17}/></button></div>}
+      {replyTo && <div className="team-chat-replying"><span><strong>Replying to {memberById[replyTo.sender_id]?.full_name || 'team member'}</strong><small>{replyTo.message ? renderMessageText(replyTo.message, false) : replyTo.attachment_name || 'Attachment'}</small></span><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={17}/></button></div>}
       {file && <div className="team-chat-file-chip">{file.name}<button type="button" onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}>Remove</button></div>}
       <div className="team-chat-compose-row">
         {!editingMessageId && <button type="button" className="team-chat-attach" title="Attach image or file" onClick={() => fileInputRef.current?.click()} disabled={busy}><Plus size={21}/></button>}
         <div className="team-chat-input-wrap">
-          <textarea ref={messageInputRef} value={draft} onChange={event => updateDraft(event.target.value)} rows={1} placeholder="Message your team…" />
+          <textarea ref={messageInputRef} value={displayMessageText(draft)} onChange={event => updateDraft(event.target.value)} rows={1} placeholder="Message your team…" />
           {suggestions.length > 0 && <div className="team-chat-mentions">{suggestions.map(member => <button key={member.id} type="button" onMouseDown={event => event.preventDefault()} onClick={() => insertMention(member)}><span className="team-chat-mention-avatar">{(member.full_name || 'T').slice(0,1).toUpperCase()}</span><span>{member.full_name || 'Team member'}<small>{member.role === 'admin' ? 'Admin' : 'Field Sales Supervisor (FSS)'}</small></span></button>)}</div>}
         </div>
         <button type="submit" className="team-chat-send" disabled={busy || !draft.trim()} aria-label={editingMessageId ? 'Save message changes' : 'Send message'}>{busy ? '…' : editingMessageId ? 'Save' : <MessageCircle size={20}/>}</button>
