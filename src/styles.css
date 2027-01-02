@@ -750,3 +750,60 @@
     grid-template-columns: 1fr !important;
   }
 }
+
+
+/* Quarterly ranking: present the period and totals as dashboard metric blocks, not a text list. */
+.quarterly-ranking-workspace .quarterly-ranking-period{
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:12px !important;
+  margin:18px 0 !important;
+  font-size:inherit !important;
+  color:var(--text) !important;
+}
+.quarterly-ranking-workspace .quarterly-ranking-period>div{
+  min-width:0 !important;
+  min-height:116px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  justify-content:space-between !important;
+  gap:12px !important;
+  padding:16px !important;
+  border:1px solid var(--border) !important;
+  border-radius:14px !important;
+  background:var(--surface) !important;
+  box-shadow:0 5px 18px #0000000a !important;
+}
+.quarterly-ranking-workspace .quarterly-ranking-period>div:first-child{
+  background:var(--green-soft) !important;
+  border-color:color-mix(in srgb,var(--green) 28%,var(--border)) !important;
+}
+.quarterly-ranking-workspace .quarterly-ranking-period>div>span{
+  display:block !important;
+  font-size:10px !important;
+  line-height:1.4 !important;
+  font-weight:800 !important;
+  letter-spacing:.09em !important;
+  color:var(--muted) !important;
+}
+.quarterly-ranking-workspace .quarterly-ranking-period>div>strong{
+  display:block !important;
+  font:800 clamp(17px,2vw,23px)/1.2 Manrope,sans-serif !important;
+  color:var(--text) !important;
+  overflow-wrap:anywhere !important;
+}
+.quarterly-ranking-workspace .quarterly-ranking-period>div>small{
+  display:block !important;
+  font-size:11px !important;
+  line-height:1.45 !important;
+  color:var(--muted) !important;
+}
+@media(max-width:900px){
+  .quarterly-ranking-workspace .quarterly-ranking-period{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+}
+@media(max-width:420px){
+  .quarterly-ranking-workspace .quarterly-ranking-period{grid-template-columns:1fr 1fr !important;gap:8px !important}
+  .quarterly-ranking-workspace .quarterly-ranking-period>div{min-height:108px !important;padding:12px !important}
+  .quarterly-ranking-workspace .quarterly-ranking-period>div>strong{font-size:16px !important}
+  .quarterly-ranking-workspace .quarterly-ranking-period>div>span{font-size:9px !important}
+}
