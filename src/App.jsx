@@ -80,7 +80,7 @@ export default function App() {
     let lastRead = '';
     try { lastRead = window.localStorage.getItem(getTeamChatReadKey(userId)) || ''; } catch { /* Use the current session as the initial baseline. */ }
     if (!lastRead) {
-      lastRead = new Date().toISOString();
+      lastRead = new Date(0).toISOString();
       try { window.localStorage.setItem(getTeamChatReadKey(userId), lastRead); } catch { /* Keep working without storage. */ }
     }
     const { count, error } = await supabase.from('team_messages').select('id', { count: 'exact', head: true }).neq('sender_id', userId).gt('created_at', lastRead);
