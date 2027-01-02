@@ -3,7 +3,7 @@ import { supabase } from './supabaseClient.js';
 import * as XLSX from 'xlsx';
 import ExcelImportManager from './ExcelImportManager.jsx';
 import {
-  Activity, AlertCircle, ArrowDownToLine, Building2, CalendarDays, MapPinned, LocateFixed,
+  Activity, AlertCircle, Bell, ArrowDownToLine, Building2, CalendarDays, MapPinned, LocateFixed,
   CheckCircle2, ChevronDown, ClipboardList, CreditCard, LayoutDashboard,
   LogOut, Menu, MessageCircle, Plus, Search, Settings, Store, Users,
   Wallet, X, Target, TrendingUp, PhoneCall, FileText, Trophy, ShieldCheck, Trash2, Moon, Sun
@@ -59,6 +59,7 @@ export default function App() {
   const [monthlySales, setMonthlySales] = useState(0);
   const [savingTarget, setSavingTarget] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
+  const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
     try { return window.localStorage.getItem('zane-crm:theme') === 'dark'; } catch { return false; }
   });
@@ -110,6 +111,43 @@ export default function App() {
   useEffect(() => {
     if (session && profile) loadDashboard();
   }, [session, profile]);
+
+  // Re-register notifications automatically whenever an active user session is restored.
+  // The operating system/browser still controls the user's permission.
+  useEffect(() => {
+    if (!session?.user?.id || !session?.access_token || !profile?.active) return;
+    let cancelled = false;
+    const notificationKey = 'zane-crm:notifications-enabled:' + session.user.id;
+    const startRegistration = async () => {
+      if (window.AndroidFcm) {
+        window.__zaneFcmResult = (success, message) => {
+          if (cancelled) return;
+          setPushBusy(false);
+          if (success) {
+            try { window.localStorage.setItem(notificationKey, 'yes'); } catch { /* Registration still works. */ }
+            setShowNotificationPrompt(false);
+            setNotice(message || 'Phone notifications are enabled on this device.');
+          } else {
+            setShowNotificationPrompt(true);
+          }
+        };
+        try {
+          window.AndroidFcm.enable(session.user.id, session.access_token);
+        } catch {
+          if (!cancelled) setShowNotificationPrompt(true);
+        }
+        return;
+      }
+      if ('Notification' in window && Notification.permission === 'granted') {
+        await enablePushNotifications();
+      } else if (!cancelled) {
+        setShowNotificationPrompt(true);
+      }
+    };
+    startRegistration();
+    return () => { cancelled = true; };
+  }, [session?.user?.id, session?.access_token, profile?.active]);
+
 
   async function loadDashboard() {
     if (!session?.user?.id || !profile) return;
@@ -257,6 +295,12 @@ export default function App() {
       window.__zaneFcmResult = (success, message) => {
         setNotice(message || (success ? 'Android notifications are enabled on this phone.' : 'Could not enable Android notifications.'));
         setPushBusy(false);
+        if (success) {
+          try { window.localStorage.setItem('zane-crm:notifications-enabled:' + session.user.id, 'yes'); } catch { /* Registration still works. */ }
+          setShowNotificationPrompt(false);
+        } else {
+          setShowNotificationPrompt(true);
+        }
       };
       try {
         window.AndroidFcm.enable(session.user.id, session.access_token);
@@ -292,6 +336,8 @@ export default function App() {
         updated_at: new Date().toISOString()
       }, { onConflict: 'endpoint' });
       if (error) throw error;
+      try { window.localStorage.setItem('zane-crm:notifications-enabled:' + session.user.id, 'yes'); } catch { /* Registration still works. */ }
+      setShowNotificationPrompt(false);
       setNotice('Phone push notifications are enabled on this device.');
     } catch (error) {
       setNotice(error?.message || 'Could not enable push notifications.');
@@ -338,6 +384,15 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><p className="eyebrow">BUSINESS MANAGEMENT</p><h1>{page}</h1><p className="subheading">Manage your stores, sales and customer relationships.</p></div><div className="date-chip"><CalendarDays size={16}/> {new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date())}</div></div>
           {notice && <div className="notice-bar"><AlertCircle size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
+          {showNotificationPrompt && <div className="notification-prompt-backdrop" role="presentation">
+            <div className="notification-prompt" role="dialog" aria-modal="true" aria-labelledby="notification-prompt-title">
+              <div className="notification-prompt-icon"><Bell size={25}/></div>
+              <h2 id="notification-prompt-title">Turn on CRM notifications</h2>
+              <p>Allow notifications so you can receive new team messages and important business alerts, even when the CRM is not open.</p>
+              <button type="button" className="primary-btn" onClick={enablePushNotifications} disabled={pushBusy}>{pushBusy ? 'Enabling…' : 'Turn on notifications'}</button>
+              <button type="button" className="notification-later" onClick={() => setShowNotificationPrompt(false)}>Not now</button>
+            </div>
+          </div>}
           {page === 'Overview' ? <Overview stats={stats} recentInvoices={recentInvoices} isAdmin={isAdmin} refresh={loadDashboard} refreshing={refreshingDashboard} monthlyTarget={monthlyTarget} monthlySales={monthlySales} saveMonthlyTarget={saveMonthlyTarget} savingTarget={savingTarget}/> : page === 'Store Finder' ? <StoreFinderMap setNotice={setNotice} isAdmin={isAdmin} userId={session.user.id}/> : page === 'Stores' ? <StoresManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Excel Import' && isAdmin ? <ExcelImportManager userId={session.user.id} setNotice={setNotice}/> : page === 'Sales & Invoices' ? <InvoicesManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Monthly Report' && isAdmin ? <MonthlyReport setNotice={setNotice}/> : page === 'Collections' ? <CollectionsManager isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Store Financial Summary' ? <StoreFinancialSummary setNotice={setNotice}/> : page === 'Store Account Statement' ? <StoreAccountStatement isAdmin={isAdmin} userId={session.user.id} setNotice={setNotice}/> : page === 'Quarterly Store Ranking' ? <QuarterlyStoreRankingBoard setNotice={setNotice}/> : page === 'Representatives' && isAdmin ? <RepresentativesManager setNotice={setNotice}/> : page === 'Representative Performance' ? (isAdmin ? <RepresentativePerformance setNotice={setNotice}/> : <MyRepresentativePerformance userId={session.user.id} profile={profile} setNotice={setNotice}/>) : page === 'Representative Activity & Visits' && isAdmin ? <RepresentativeActivityReport setNotice={setNotice}/> : page === 'Activities' ? <FollowUpCentre isAdmin={isAdmin} setNotice={setNotice}/> : page === 'Team Chat' ? <TeamChat userId={session.user.id} profile={profile} setNotice={setNotice}/> : page === 'Settings' ? <AppSettings isAdmin={isAdmin} userId={session.user.id} darkMode={darkMode} setDarkMode={setDarkMode} enablePushNotifications={enablePushNotifications} pushBusy={pushBusy} setNotice={setNotice}/> : page === 'User & Access Management' && isAdmin ? <UserAccessManagement currentUserId={session.user.id} setNotice={setNotice}/> : <SectionPlaceholder page={page} isAdmin={isAdmin}/>}</div>
       </main>
     </div>
