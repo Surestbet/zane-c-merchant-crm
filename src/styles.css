@@ -2040,3 +2040,45 @@
   .app-shell .inactive-store-cards { grid-template-columns:1fr; gap:10px; }
   .app-shell .inactive-store-card { padding:14px; }
 }
+
+
+
+/* Sales & Invoices — keep every digit in the Achievement column readable. */
+.app-shell .sales-invoices-workspace .table-scroll table {
+  min-width:1120px;
+}
+.app-shell .sales-invoices-workspace .table-scroll th:nth-child(6),
+.app-shell .sales-invoices-workspace .table-scroll td:nth-child(6) {
+  min-width:170px !important;
+  width:170px !important;
+  max-width:none !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  overflow-wrap:normal !important;
+  word-break:normal !important;
+  text-align:right !important;
+  font-variant-numeric:tabular-nums;
+}
+.app-shell .sales-invoices-workspace .table-scroll td:nth-child(6).amount {
+  display:table-cell !important;
+  padding:12px 14px !important;
+  font-family:Manrope,'DM Sans',sans-serif !important;
+  font-size:12px !important;
+  font-weight:800 !important;
+  letter-spacing:normal !important;
+  line-height:1.4 !important;
+}
+.app-shell .sales-invoices-workspace .table-scroll th:nth-child(6) {
+  padding-left:14px !important;
+  padding-right:14px !important;
+}
+@media(max-width:760px) {
+  .app-shell .sales-invoices-workspace .table-scroll table {
+    min-width:1120px !important;
+  }
+  .app-shell .sales-invoices-workspace .table-scroll th:nth-child(6),
+  .app-shell .sales-invoices-workspace .table-scroll td:nth-child(6) {
+    min-width:165px !important;
+    width:165px !important;
+  }
+}
