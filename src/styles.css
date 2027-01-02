@@ -1708,3 +1708,45 @@
   .app-shell .rep-dashboard .rep-kpi-grid > .rep-kpi,
   .app-shell .rep-dashboard .rep-overview-strip > div { padding:11px !important; }
 }
+
+
+/* User & Access Management — distinct dashboard block cards */
+.user-access-stats {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:14px;
+  width:100%;
+  margin:14px 0 18px;
+}
+.user-access-stat-card {
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  gap:8px;
+  min-width:0;
+  min-height:118px;
+  padding:17px;
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:var(--panel);
+  box-shadow:var(--shadow);
+}
+.user-access-stat-card span,
+.user-access-stat-card small {
+  display:block;
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.user-access-stat-card strong {
+  display:block;
+  color:var(--text);
+  font:800 26px Manrope,sans-serif;
+  line-height:1.2;
+}
+@media(max-width:760px) {
+  .user-access-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .user-access-stat-card { min-height:106px; padding:13px; }
+  .user-access-stat-card strong { font-size:23px; }
+}
