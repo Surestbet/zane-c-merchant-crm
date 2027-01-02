@@ -91,8 +91,8 @@ export default function App() {
     if (!session?.user?.id || !profile?.active) { setUnreadTeamMessages(0); return; }
     refreshTeamChatUnread();
     const channel = supabase.channel('zane-team-chat-unread-' + session.user.id)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'team_messages' }, payload => {
-        if (payload.new?.sender_id === session.user.id) return;
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'team_messages' }, payload => {
+        if (payload.eventType === 'INSERT' && payload.new?.sender_id === session.user.id) return;
         if (page === 'Team Chat') markTeamChatRead(session.user.id);
         else refreshTeamChatUnread();
       })
