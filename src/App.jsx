@@ -2482,6 +2482,7 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
   const [busy, setBusy] = useState(false);
   const [loadingChat, setLoadingChat] = useState(true);
   const [replyTo, setReplyTo] = useState(null);
+  const [editingMessageId, setEditingMessageId] = useState(null);
   const [mentionQuery, setMentionQuery] = useState(null);
   const bottomRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -2489,7 +2490,7 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
 
   async function loadChat() {
     const [messageResult, memberResult] = await Promise.all([
-      supabase.from('team_messages').select('id,sender_id,message,created_at,attachment_path,attachment_name,attachment_type,reply_to_message_id').order('created_at', { ascending: true }).limit(300),
+      supabase.from('team_messages').select('id,sender_id,message,created_at,edited_at,attachment_path,attachment_name,attachment_type,reply_to_message_id').order('created_at', { ascending: true }).limit(300),
       supabase.from('team_chat_members').select('id,full_name,avatar_url,role').order('full_name', { ascending: true })
     ]);
     const errors = [messageResult.error, memberResult.error].filter(Boolean);
@@ -2533,6 +2534,13 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
     const text = draft.trim();
     if ((!text && !file) || busy) return;
     setBusy(true); setNotice('');
+    if (editingMessageId) {
+      const { error } = await supabase.from('team_messages').update({ message: text, edited_at: new Date().toISOString() }).eq('id', editingMessageId).eq('sender_id', userId);
+      if (error) setNotice('Message could not be edited: ' + error.message);
+      else { setDraft(''); setEditingMessageId(null); setMentionQuery(null); await loadChat(); }
+      setBusy(false);
+      return;
+    }
     let attachment = {};
     if (file) {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'attachment';
@@ -2545,6 +2553,23 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
     if (error) setNotice('Message could not be sent: ' + error.message);
     else { setDraft(''); setFile(null); setReplyTo(null); setMentionQuery(null); if (fileInputRef.current) fileInputRef.current.value = ''; await loadChat(); }
     setBusy(false);
+  }
+
+  function startEditing(message) {
+    setEditingMessageId(message.id);
+    setReplyTo(null);
+    setFile(null);
+    setDraft(message.message || '');
+    setMentionQuery(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    messageInputRef.current?.focus();
+  }
+
+  async function deleteMessage(message) {
+    if (!window.confirm('Delete this message for everyone? This cannot be undone.')) return;
+    const { error } = await supabase.from('team_messages').delete().eq('id', message.id).eq('sender_id', userId);
+    if (error) setNotice('Message could not be deleted: ' + error.message);
+    else { setNotice('Message deleted for everyone.'); await loadChat(); }
   }
 
   async function openAttachment(message) {
@@ -2600,7 +2625,7 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
             {parent && <div className="team-chat-reply-quote"><strong>{parentSender?.full_name || 'Team member'}</strong><span>{parent.message || parent.attachment_name || 'Attachment'}</span></div>}
             {message.message && <div className="team-chat-message-text">{renderMessageText(message.message, mine)}</div>}
             {message.attachment_path && <button type="button" className="team-chat-attachment" onClick={() => openAttachment(message)}><FileText size={17}/><span>{message.attachment_name || 'Open attachment'}</span></button>}
-            <footer><time title={formatDay(message.created_at)}>{formatTime(message.created_at)}</time>{!readOnly && <button type="button" onClick={() => { setReplyTo(message); messageInputRef.current?.focus(); }}>Reply</button>}</footer>
+            <footer><time title={formatDay(message.created_at)}>{formatTime(message.created_at)}{message.edited_at ? ' · edited' : ''}</time>{!readOnly && <><button type="button" onClick={() => { setReplyTo(message); setEditingMessageId(null); messageInputRef.current?.focus(); }}>Reply</button>{mine && <><button type="button" onClick={() => startEditing(message)}>Edit</button><button type="button" onClick={() => deleteMessage(message)}>Delete</button></>}</>}</footer>
           </article>
         </div>;
       }) : <div className="team-chat-empty"><MessageCircle size={30}/><strong>No messages yet</strong><span>Start the conversation with your team.</span></div>}
@@ -2608,17 +2633,18 @@ function TeamChat({ userId, profile, readOnly = false, setNotice }) {
     </div>
     {!readOnly && <form className="team-chat-composer" onSubmit={sendMessage}>
       <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain" hidden onChange={event => setFile(event.target.files?.[0] || null)}/>
+      {editingMessageId && <div className="team-chat-replying"><span><strong>Editing your message</strong><small>Changes will be visible to everyone.</small></span><button type="button" onClick={() => { setEditingMessageId(null); setDraft(''); }} aria-label="Cancel edit"><X size={17}/></button></div>}
       {replyTo && <div className="team-chat-replying"><span><strong>Replying to {memberById[replyTo.sender_id]?.full_name || 'team member'}</strong><small>{replyTo.message || replyTo.attachment_name || 'Attachment'}</small></span><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={17}/></button></div>}
       {file && <div className="team-chat-file-chip">{file.name}<button type="button" onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}>Remove</button></div>}
       <div className="team-chat-compose-row">
-        <button type="button" className="team-chat-attach" title="Attach image or file" onClick={() => fileInputRef.current?.click()} disabled={busy}><Plus size={21}/></button>
+        {!editingMessageId && <button type="button" className="team-chat-attach" title="Attach image or file" onClick={() => fileInputRef.current?.click()} disabled={busy}><Plus size={21}/></button>}
         <div className="team-chat-input-wrap">
           <textarea ref={messageInputRef} value={draft} onChange={event => updateDraft(event.target.value)} rows={1} placeholder="Message your team…" />
           {suggestions.length > 0 && <div className="team-chat-mentions">{suggestions.map(member => <button key={member.id} type="button" onMouseDown={event => event.preventDefault()} onClick={() => insertMention(member)}><span className="team-chat-mention-avatar">{(member.full_name || 'T').slice(0,1).toUpperCase()}</span><span>{member.full_name || 'Team member'}<small>{member.role === 'admin' ? 'Admin' : 'Field Sales Supervisor (FSS)'}</small></span></button>)}</div>}
         </div>
-        <button type="submit" className="team-chat-send" disabled={busy || (!draft.trim() && !file)} aria-label="Send message">{busy ? '…' : <MessageCircle size={20}/>}</button>
+        <button type="submit" className="team-chat-send" disabled={busy || !draft.trim()} aria-label={editingMessageId ? 'Save message changes' : 'Send message'}>{busy ? '…' : editingMessageId ? 'Save' : <MessageCircle size={20}/>}</button>
       </div>
-      <div className="team-chat-compose-hint">Enter to send · Use @ to mention a teammate · Attach a file with +</div>
+      <div className="team-chat-compose-hint">{editingMessageId ? 'Save changes to update the message for everyone.' : 'Enter to send · Use @ to mention a teammate · Attach a file with +'}</div>
     </form>}
     <div className="team-chat-privacy">Messages and attachments are private to signed-in team members.</div>
   </section>;
